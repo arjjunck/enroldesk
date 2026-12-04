@@ -16,7 +16,11 @@ export class HealthController {
   async check(): Promise<HealthStatus> {
     try {
       await this.dataSource.query('SELECT 1');
-      return { status: 'ok', database: 'up', timestamp: new Date().toISOString() };
+      return {
+        status: 'ok',
+        database: 'up',
+        timestamp: new Date().toISOString(),
+      };
     } catch {
       throw new ServiceUnavailableException({
         status: 'error',

@@ -34,8 +34,13 @@ export class CreateApplicationDto {
   @MaxLength(255)
   email?: string;
 
-  @ApiProperty({ example: '+15125550123', description: 'US number, E.164 format' })
-  @Matches(/^\+1\d{10}$/, { message: 'phone must be a US number like +15125550123' })
+  @ApiProperty({
+    example: '+15125550123',
+    description: 'US number, E.164 format',
+  })
+  @Matches(/^\+1\d{10}$/, {
+    message: 'phone must be a US number like +15125550123',
+  })
   phone!: string;
 
   @ApiProperty({ example: '100 Main St' })
@@ -55,7 +60,9 @@ export class CreateApplicationDto {
   state!: string;
 
   @ApiProperty({ example: '78701' })
-  @Matches(/^\d{5}(-\d{4})?$/, { message: 'zipCode must be 12345 or 12345-6789' })
+  @Matches(/^\d{5}(-\d{4})?$/, {
+    message: 'zipCode must be 12345 or 12345-6789',
+  })
   zipCode!: string;
 
   @ApiProperty({ enum: EligibilityProgram, example: EligibilityProgram.SNAP })

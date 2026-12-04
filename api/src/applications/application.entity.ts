@@ -55,11 +55,19 @@ export class Application {
   @Column({ name: 'zip_code', type: 'varchar', length: 10 })
   zipCode!: string;
 
-  @Column({ name: 'eligibility_program', type: 'enum', enum: EligibilityProgram })
+  @Column({
+    name: 'eligibility_program',
+    type: 'enum',
+    enum: EligibilityProgram,
+  })
   eligibilityProgram!: EligibilityProgram;
 
   @Index()
-  @Column({ type: 'enum', enum: ApplicationStatus, default: ApplicationStatus.SUBMITTED })
+  @Column({
+    type: 'enum',
+    enum: ApplicationStatus,
+    default: ApplicationStatus.SUBMITTED,
+  })
   status!: ApplicationStatus;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })

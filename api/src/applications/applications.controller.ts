@@ -1,0 +1,46 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+} from '@nestjs/common';
+import {
+  ApiBadRequestResponse,
+  ApiCreatedResponse,
+  ApiNotFoundResponse,
+  ApiOkResponse,
+  ApiTags,
+} from '@nestjs/swagger';
+import { Application } from './application.entity';
+import { ApplicationsService } from './applications.service';
+import { CreateApplicationDto } from './dto/create-application.dto';
+import { ListApplicationsQuery } from './dto/list-applications.query';
+
+@ApiTags('applications')
+@Controller('applications')
+export class ApplicationsController {
+  constructor(private readonly applicationsService: ApplicationsService) {}
+
+  @Post()
+  @ApiCreatedResponse({ description: 'Application created' })
+  @ApiBadRequestResponse({ description: 'Validation failed' })
+  create(@Body() dto: CreateApplicationDto): Promise<Application> {
+    return this.applicationsService.create(dto);
+  }
+
+  @Get()
+  @ApiOkResponse({ description: 'Latest 50 applications, newest first' })
+  findAll(@Query() query: ListApplicationsQuery): Promise<Application[]> {
+    return this.applicationsService.findAll(query);
+  }
+
+  @Get(':id')
+  @ApiOkResponse({ description: 'The application' })
+  @ApiNotFoundResponse({ description: 'No application with this id' })
+  findOne(@Param('id', ParseUUIDPipe) id: string): Promise<Application> {
+    return this.applicationsService.findOne(id);
+  }
+}

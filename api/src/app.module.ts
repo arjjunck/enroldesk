@@ -12,16 +12,17 @@ import { ApplicationsModule } from './applications/applications.module';
       isGlobal: true, //make the configuration available globally
     }),
     TypeOrmModule.forRootAsync({
-      inject: [ConfigService], 
+      inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
         type: 'postgres',
         url: configService.get<string>('DATABASE_URL'),
         autoLoadEntities: true,
-        synchronize: false, 
-      }), 
+        synchronize: false,
+      }),
     }),
     HealthModule,
-    ApplicationsModule],
+    ApplicationsModule,
+  ],
   controllers: [AppController],
   providers: [AppService],
 })

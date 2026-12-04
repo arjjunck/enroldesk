@@ -31,13 +31,15 @@ describe('CreateApplicationDto', () => {
   });
 
   it('rejects an invalid zip code', async () => {
-    expect(await errorsFor({ ...validInput, zipCode: 'ABC' })).toContain('zipCode');
+    expect(await errorsFor({ ...validInput, zipCode: 'ABC' })).toContain(
+      'zipCode',
+    );
   });
 
   it('rejects an unknown eligibility program', async () => {
-    expect(await errorsFor({ ...validInput, eligibilityProgram: 'lottery' })).toContain(
-      'eligibilityProgram',
-    );
+    expect(
+      await errorsFor({ ...validInput, eligibilityProgram: 'lottery' }),
+    ).toContain('eligibilityProgram');
   });
 
   it('rejects a missing first name', async () => {
