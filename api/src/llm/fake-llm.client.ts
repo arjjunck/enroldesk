@@ -1,4 +1,6 @@
 import {
+  type ChatRequest,
+  type ChatStreamEvent,
   type LlmClient,
   LlmUnavailableError,
   type StructuredCompletionRequest,
@@ -21,10 +23,13 @@ type QueueItem =
  */
 export class FakeLlmClient implements LlmClient {
   private readonly queue: QueueItem[] = [];
+  private readonly chatQueue: ChatStreamEvent[][] = [];
   private _available = false;
 
-  /** Captured requests, in order, for test assertions. */
+  /** Captured structured-completion requests, in order, for test assertions. */
   readonly calls: StructuredCompletionRequest<unknown>[] = [];
+  /** Captured chat requests, in order, for test assertions. */
+  readonly chatCalls: ChatRequest[] = [];
 
   get available(): boolean {
     return this._available;
@@ -44,10 +49,41 @@ export class FakeLlmClient implements LlmClient {
     return this;
   }
 
+  /** Queue the events for the next chat turn (marks the client available). */
+  scriptChat(events: ChatStreamEvent[]): this {
+    this.chatQueue.push(events);
+    this._available = true;
+    return this;
+  }
+
   reset(): void {
     this.queue.length = 0;
+    this.chatQueue.length = 0;
     this.calls.length = 0;
+    this.chatCalls.length = 0;
     this._available = false;
+  }
+
+  async *chatStream(request: ChatRequest): AsyncGenerator<ChatStreamEvent> {
+    this.chatCalls.push(request);
+
+    const scripted = this.chatQueue.shift();
+    if (scripted) {
+      yield* scripted;
+      return;
+    }
+
+    if (!this._available) {
+      yield {
+        type: 'text',
+        delta:
+          'The staff assistant needs ANTHROPIC_API_KEY to run. Deterministic features still work without it.',
+      };
+      yield { type: 'done', usage: null };
+      return;
+    }
+
+    yield { type: 'done', usage: null };
   }
 
   completeStructured<T>(

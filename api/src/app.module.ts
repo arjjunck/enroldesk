@@ -12,6 +12,7 @@ import { HealthModule } from './health/health.module';
 import { ApplicationsModule } from './applications/applications.module';
 import { LlmModule } from './llm/llm.module';
 import { ComplianceModule } from './compliance/compliance.module';
+import { AssistantModule } from './assistant/assistant.module';
 
 @Module({
   imports: [
@@ -33,6 +34,7 @@ import { ComplianceModule } from './compliance/compliance.module';
     HealthModule,
     ApplicationsModule,
     ComplianceModule,
+    AssistantModule,
   ],
   controllers: [AppController],
   providers: [
