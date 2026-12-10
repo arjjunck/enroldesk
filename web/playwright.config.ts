@@ -21,7 +21,11 @@ export default defineConfig({
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: [
     {
-      command: 'npm run build && node dist/main.js',
+      // migration:run builds then applies migrations (idempotent), so the
+      // schema is ready whether the DB is a pre-migrated dev DB or a fresh CI
+      // one. DATABASE_URL comes from the environment (api/.env locally, the CI
+      // job env in CI).
+      command: 'npm run migration:run && node dist/main.js',
       cwd: apiDir,
       url: 'http://localhost:4000/health',
       reuseExistingServer: !process.env.CI,
