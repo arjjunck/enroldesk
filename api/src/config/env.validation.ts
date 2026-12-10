@@ -17,6 +17,10 @@ export const envSchema = z.object({
   LOG_LEVEL: z
     .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
     .default('info'),
+  // --- Phase 3: LLM / agentic features ---
+  // Optional: when unset, LLM features degrade to deterministic behaviour.
+  ANTHROPIC_API_KEY: z.string().min(1).optional(),
+  ANTHROPIC_MODEL: z.string().min(1).default('claude-opus-5-5'),
 });
 
 export type Env = z.infer<typeof envSchema>;
