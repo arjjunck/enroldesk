@@ -8,7 +8,66 @@ import {
   EligibilityProgram,
 } from './application.entity';
 import { ApplicationsService } from './applications.service';
+import { decodeCursor } from './cursor';
 import { CreateApplicationDto } from './dto/create-application.dto';
+
+/**
+ * In-memory stand-in for the parts of TypeORM's QueryBuilder that
+ * ApplicationsService.findAll uses. It interprets the query by the parameters
+ * the service passes (status / cursor), not by parsing SQL, then sorts by
+ * (created_at DESC, id DESC) and applies the take() limit — mirroring what
+ * Postgres does with the composite index.
+ */
+class FakeQueryBuilder {
+  private statusFilter?: ApplicationStatus;
+  private cursor?: { createdAt: string; id: string };
+  private limit = Infinity;
+
+  constructor(private readonly rows: Application[]) {}
+
+  orderBy(): this {
+    return this;
+  }
+  addOrderBy(): this {
+    return this;
+  }
+  take(n: number): this {
+    this.limit = n;
+    return this;
+  }
+  andWhere(_sql: string, params: Record<string, unknown>): this {
+    if (params.status !== undefined) {
+      this.statusFilter = params.status as ApplicationStatus;
+    }
+    if (params.cursorCreatedAt !== undefined) {
+      this.cursor = {
+        createdAt: params.cursorCreatedAt as string,
+        id: params.cursorId as string,
+      };
+    }
+    return this;
+  }
+  getMany(): Promise<Application[]> {
+    let result = [...this.rows];
+    if (this.statusFilter) {
+      result = result.filter((r) => r.status === this.statusFilter);
+    }
+    if (this.cursor) {
+      const c = this.cursor;
+      result = result.filter((r) => {
+        const t = r.createdAt.toISOString();
+        return t < c.createdAt || (t === c.createdAt && r.id < c.id);
+      });
+    }
+    result.sort((a, b) => {
+      const ta = a.createdAt.toISOString();
+      const tb = b.createdAt.toISOString();
+      if (ta !== tb) return ta < tb ? 1 : -1; // created_at DESC
+      return a.id < b.id ? 1 : a.id > b.id ? -1 : 0; // id DESC
+    });
+    return Promise.resolve(result.slice(0, this.limit));
+  }
+}
 
 class FakeApplicationRepository {
   rows: Application[] = [];
@@ -32,11 +91,8 @@ class FakeApplicationRepository {
     return Promise.resolve(saved);
   }
 
-  find(options: { where: Partial<Application> }): Promise<Application[]> {
-    const { status } = options.where;
-    return Promise.resolve(
-      this.rows.filter((r) => !status || r.status === status),
-    );
+  createQueryBuilder(_alias: string): FakeQueryBuilder {
+    return new FakeQueryBuilder(this.rows);
   }
 
   findOneBy(where: { id: string }): Promise<Application | null> {
@@ -55,6 +111,18 @@ const dto: CreateApplicationDto = {
   zipCode: '78701',
   eligibilityProgram: EligibilityProgram.SNAP,
 };
+
+/** Build a persisted-looking row with an explicit createdAt (minutes apart). */
+function row(
+  minutesAgo: number,
+  status: ApplicationStatus = ApplicationStatus.SUBMITTED,
+): Application {
+  return Object.assign(new Application(), {
+    id: randomUUID(),
+    status,
+    createdAt: new Date(Date.now() - minutesAgo * 60_000),
+  });
+}
 
 describe('ApplicationsService', () => {
   let service: ApplicationsService;
@@ -86,10 +154,9 @@ describe('ApplicationsService', () => {
   });
 
   it('keeps a provided email', async () => {
-    const created = await service.create({
-      ...dto,
-      email: 'maria@example.com',
-    });
+    const created = await service.create(
+      Object.assign({}, dto, { email: 'maria@example.com' }),
+    );
 
     expect(created.email).toBe('maria@example.com');
   });
@@ -109,28 +176,79 @@ describe('ApplicationsService', () => {
   });
 
   it('findAll returns only applications matching the status filter', async () => {
-    await service.create(dto); // defaults to "submitted"
-    repo.rows.push(
-      Object.assign(new Application(), {
-        id: randomUUID(),
-        status: ApplicationStatus.IN_REVIEW,
-      }),
-    );
+    repo.rows.push(row(1, ApplicationStatus.SUBMITTED));
+    repo.rows.push(row(2, ApplicationStatus.IN_REVIEW));
 
-    const inReview = await service.findAll({
+    const { items } = await service.findAll({
       status: ApplicationStatus.IN_REVIEW,
     });
 
-    expect(inReview).toHaveLength(1);
-    expect(inReview[0].status).toBe(ApplicationStatus.IN_REVIEW);
+    expect(items).toHaveLength(1);
+    expect(items[0].status).toBe(ApplicationStatus.IN_REVIEW);
   });
 
   it('findAll returns every application when no status filter is given', async () => {
-    await service.create(dto);
-    await service.create(dto);
+    repo.rows.push(row(1), row(2), row(3));
 
-    const all = await service.findAll({});
+    const { items } = await service.findAll({});
 
-    expect(all).toHaveLength(2);
+    expect(items).toHaveLength(3);
+  });
+
+  it('findAll orders newest first', async () => {
+    const newest = row(1);
+    const oldest = row(10);
+    repo.rows.push(oldest, newest);
+
+    const { items } = await service.findAll({});
+
+    expect(items[0].id).toBe(newest.id);
+    expect(items[1].id).toBe(oldest.id);
+  });
+
+  it('findAll returns a nextCursor only when more rows remain', async () => {
+    repo.rows.push(row(1), row(2), row(3));
+
+    const firstPage = await service.findAll({ limit: 2 });
+    expect(firstPage.items).toHaveLength(2);
+    expect(firstPage.nextCursor).not.toBeNull();
+
+    const lastPage = await service.findAll({
+      limit: 2,
+      cursor: firstPage.nextCursor!,
+    });
+    expect(lastPage.items).toHaveLength(1);
+    expect(lastPage.nextCursor).toBeNull();
+  });
+
+  it('findAll paginates without gaps or overlaps across pages', async () => {
+    const created = [row(1), row(2), row(3), row(4), row(5)];
+    repo.rows.push(...created);
+
+    const seen: string[] = [];
+    let cursor: string | null = null;
+    do {
+      const page = await service.findAll({
+        limit: 2,
+        cursor: cursor ?? undefined,
+      });
+      seen.push(...page.items.map((a) => a.id));
+      cursor = page.nextCursor;
+    } while (cursor);
+
+    // created[0] is the newest (1 min ago); newest-first == created order.
+    expect(seen).toEqual(created.map((a) => a.id));
+    expect(new Set(seen).size).toBe(created.length);
+  });
+
+  it('findAll encodes the last row of the page into nextCursor', async () => {
+    const rows = [row(1), row(2), row(3)];
+    repo.rows.push(...rows);
+
+    const { items, nextCursor } = await service.findAll({ limit: 2 });
+    const decoded = decodeCursor(nextCursor!);
+
+    expect(decoded.id).toBe(items[1].id);
+    expect(decoded.createdAt).toBe(items[1].createdAt.toISOString());
   });
 });
