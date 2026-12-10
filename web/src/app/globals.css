@@ -1,0 +1,13 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+/*
+ * EnrolDesk is an internal staff tool with a single light theme. Page-level
+ * colours are set with Tailwind utilities on <body> (bg-slate-50 / text-slate-900)
+ * in layout.tsx, so we don't set a body background here — and there is no
+ * dark-mode override to fight those utilities.
+ */
