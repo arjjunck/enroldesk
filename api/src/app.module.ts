@@ -1,16 +1,23 @@
 import { Module } from '@nestjs/common';
-import { AppController } from './app.controller';
-import { AppService } from './app.service';
-import { HealthModule } from './health/health.module';
+import { APP_FILTER } from '@nestjs/core';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { LoggerModule } from 'nestjs-pino';
+import { AppController } from './app.controller';
+import { AppService } from './app.service';
+import { AllExceptionsFilter } from './common/all-exceptions.filter';
+import { validateEnv } from './config/env.validation';
+import { loggerParams } from './logging/logger.config';
+import { HealthModule } from './health/health.module';
 import { ApplicationsModule } from './applications/applications.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({
-      isGlobal: true, //make the configuration available globally
+      isGlobal: true, // make the configuration available globally
+      validate: validateEnv, // fail fast on missing/invalid env at startup
     }),
+    LoggerModule.forRoot(loggerParams()),
     TypeOrmModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
@@ -24,6 +31,10 @@ import { ApplicationsModule } from './applications/applications.module';
     ApplicationsModule,
   ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [
+    AppService,
+    // One consistent error-response shape across the whole API.
+    { provide: APP_FILTER, useClass: AllExceptionsFilter },
+  ],
 })
 export class AppModule {}
