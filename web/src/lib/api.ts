@@ -1,8 +1,18 @@
 import createClient from 'openapi-fetch';
 import type { components, paths } from './api-types';
 
-export const API_URL =
+// The browser must reach the API at a host-reachable URL (NEXT_PUBLIC_API_URL,
+// baked at build time). Server Components run inside the web container and must
+// reach it over the internal network (API_URL_INTERNAL, read at runtime, e.g.
+// http://api:4000 in Docker). In local dev both default to localhost:4000, so
+// nothing special is needed outside Docker.
+const PUBLIC_API_URL =
   process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
+
+export const API_URL =
+  typeof window === 'undefined'
+    ? (process.env.API_URL_INTERNAL ?? PUBLIC_API_URL)
+    : PUBLIC_API_URL;
 
 /**
  * Typed API client generated from the NestJS OpenAPI schema.
