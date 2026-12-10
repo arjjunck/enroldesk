@@ -1,0 +1,6 @@
+# Code owners for EnrolDesk. Owners are automatically requested for review on
+# pull requests that touch matching paths.
+# Docs: https://docs.github.com/articles/about-code-owners
+
+# Default owner for everything in the repo.
+*       @arjjunck
