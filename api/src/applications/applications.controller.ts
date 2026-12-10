@@ -26,7 +26,7 @@ export class ApplicationsController {
   constructor(private readonly applicationsService: ApplicationsService) {}
 
   @Post()
-  @ApiCreatedResponse({ description: 'Application created' })
+  @ApiCreatedResponse({ description: 'Application created', type: Application })
   @ApiBadRequestResponse({ description: 'Validation failed' })
   create(@Body() dto: CreateApplicationDto): Promise<Application> {
     return this.applicationsService.create(dto);
