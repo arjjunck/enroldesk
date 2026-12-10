@@ -1,8 +1,10 @@
 import 'dotenv/config';
 import { DataSource } from 'typeorm';
 import { Application } from '../src/applications/application.entity';
+import { ComplianceFinding } from '../src/compliance/compliance-finding.entity';
 import { CreateApplications1796404826753 } from '../src/migrations/1796404826753-CreateApplications';
 import { AddApplicationsStatusCreatedAtIndex1796404900000 } from '../src/migrations/1796404900000-AddApplicationsStatusCreatedAtIndex';
+import { CreateComplianceFindings1796920000000 } from '../src/migrations/1796920000000-CreateComplianceFindings';
 
 const TEST_DB_NAME = 'enroldesk_test';
 
@@ -33,10 +35,11 @@ function testDataSource(): DataSource {
   return new DataSource({
     type: 'postgres',
     url: getTestDatabaseUrl(),
-    entities: [Application],
+    entities: [Application, ComplianceFinding],
     migrations: [
       CreateApplications1796404826753,
       AddApplicationsStatusCreatedAtIndex1796404900000,
+      CreateComplianceFindings1796920000000,
     ],
     synchronize: false,
   });

@@ -25,7 +25,7 @@ describe('Applications (e2e)', () => {
   });
 
   beforeEach(async () => {
-    await dataSource.query('TRUNCATE TABLE "applications"');
+    await dataSource.query('TRUNCATE TABLE "applications" CASCADE');
   });
 
   afterAll(async () => {
