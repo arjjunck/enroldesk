@@ -11,6 +11,7 @@ import { loggerParams } from './logging/logger.config';
 import { HealthModule } from './health/health.module';
 import { ApplicationsModule } from './applications/applications.module';
 import { LlmModule } from './llm/llm.module';
+import { ComplianceModule } from './compliance/compliance.module';
 
 @Module({
   imports: [
@@ -31,6 +32,7 @@ import { LlmModule } from './llm/llm.module';
     LlmModule,
     HealthModule,
     ApplicationsModule,
+    ComplianceModule,
   ],
   controllers: [AppController],
   providers: [
