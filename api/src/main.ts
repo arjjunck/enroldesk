@@ -12,6 +12,15 @@ async function bootstrap() {
       transform: true,
     }),
   );
+
+  // Allow the Next.js web app (and anything else listed in CORS_ORIGINS) to
+  // call this API from the browser. Defaults to the local web app origin so
+  // dev works out of the box; set CORS_ORIGINS (comma-separated) to override.
+  const corsOrigins = (process.env.CORS_ORIGINS ?? 'http://localhost:3000')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+  app.enableCors({ origin: corsOrigins });
   const config = new DocumentBuilder()
     .setTitle('EnrolDesk API')
     .setDescription('Enrolment and compliance API for provider staff')
