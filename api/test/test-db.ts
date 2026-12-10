@@ -1,0 +1,75 @@
+import 'dotenv/config';
+import { DataSource } from 'typeorm';
+import { Application } from '../src/applications/application.entity';
+import { CreateApplications1796404826753 } from '../src/migrations/1796404826753-CreateApplications';
+import { AddApplicationsStatusCreatedAtIndex1796404900000 } from '../src/migrations/1796404900000-AddApplicationsStatusCreatedAtIndex';
+
+const TEST_DB_NAME = 'enroldesk_test';
+
+function requireBaseUrl(): string {
+  const base = process.env.DATABASE_URL;
+  if (!base) {
+    throw new Error('DATABASE_URL must be set (api/.env) to run e2e tests');
+  }
+  return base;
+}
+
+/** Return `url` with its database name swapped for `dbName`. */
+function swapDatabase(url: string, dbName: string): string {
+  return url.replace(/\/[^/?]+(\?.*)?$/, `/${dbName}$1`);
+}
+
+/**
+ * The test database URL: the real DATABASE_URL with its db name swapped to
+ * `enroldesk_test`. This reuses the real host/credentials rather than needing a
+ * second secret, and guarantees we never run destructive tests against the dev
+ * database.
+ */
+export function getTestDatabaseUrl(): string {
+  return swapDatabase(requireBaseUrl(), TEST_DB_NAME);
+}
+
+function testDataSource(): DataSource {
+  return new DataSource({
+    type: 'postgres',
+    url: getTestDatabaseUrl(),
+    entities: [Application],
+    migrations: [
+      CreateApplications1796404826753,
+      AddApplicationsStatusCreatedAtIndex1796404900000,
+    ],
+    synchronize: false,
+  });
+}
+
+/**
+ * Create `enroldesk_test` if it doesn't exist and run all migrations against it.
+ * Idempotent, so it's safe to call from a global setup once per run.
+ */
+export async function ensureTestDatabaseMigrated(): Promise<void> {
+  // Connect to the maintenance `postgres` db to create the test db if needed.
+  const admin = new DataSource({
+    type: 'postgres',
+    url: swapDatabase(requireBaseUrl(), 'postgres'),
+  });
+  await admin.initialize();
+  try {
+    const exists: unknown[] = await admin.query(
+      'SELECT 1 FROM pg_database WHERE datname = $1',
+      [TEST_DB_NAME],
+    );
+    if (exists.length === 0) {
+      await admin.query(`CREATE DATABASE ${TEST_DB_NAME}`);
+    }
+  } finally {
+    await admin.destroy();
+  }
+
+  const ds = testDataSource();
+  await ds.initialize();
+  try {
+    await ds.runMigrations();
+  } finally {
+    await ds.destroy();
+  }
+}
