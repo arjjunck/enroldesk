@@ -13,7 +13,22 @@ export class ApplicationsService {
   ) {}
 
   create(dto: CreateApplicationDto): Promise<Application> {
-    const application = this.repo.create({ ...dto, email: dto.email ?? null });
+    // Copy each field explicitly rather than spreading the DTO instance.
+    // This is an allowlist: only known columns can ever be written, so a
+    // future extra property on the DTO can't silently slip into the entity
+    // (defence in depth on top of the controller's whitelist ValidationPipe).
+    const application = this.repo.create({
+      firstName: dto.firstName,
+      lastName: dto.lastName,
+      dateOfBirth: dto.dateOfBirth,
+      email: dto.email ?? null,
+      phone: dto.phone,
+      addressLine1: dto.addressLine1,
+      city: dto.city,
+      state: dto.state,
+      zipCode: dto.zipCode,
+      eligibilityProgram: dto.eligibilityProgram,
+    });
     return this.repo.save(application);
   }
 
