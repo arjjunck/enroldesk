@@ -36,6 +36,31 @@ export interface StructuredCompletionResult<T> {
   promptVersion: string;
 }
 
+// --- Streaming chat with read-only tools (staff assistant, 3.5) ---
+
+/** A read-only tool the assistant may call. `run` must never mutate state. */
+export interface ChatTool {
+  name: string;
+  description: string;
+  inputSchema: z.ZodType;
+  run: (input: unknown) => Promise<string>;
+}
+
+export interface ChatRequest {
+  system: string;
+  messages: StructuredPromptMessage[];
+  tools: ChatTool[];
+  maxTokens?: number;
+  effort?: 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+}
+
+/** Events streamed back from a chat turn (surfaced to the client as SSE). */
+export type ChatStreamEvent =
+  | { type: 'text'; delta: string }
+  | { type: 'tool_use'; name: string }
+  | { type: 'error'; message: string }
+  | { type: 'done'; usage: LlmUsage | null };
+
 /**
  * Narrow seam the app depends on instead of the Anthropic SDK directly.
  * Mirrors EF Core's `DbContext`-behind-an-interface idea: swap the real client
@@ -48,6 +73,9 @@ export interface LlmClient {
   completeStructured<T>(
     request: StructuredCompletionRequest<T>,
   ): Promise<StructuredCompletionResult<T>>;
+
+  /** Stream a chat turn, running the read-only tool loop to completion. */
+  chatStream(request: ChatRequest): AsyncGenerator<ChatStreamEvent>;
 }
 
 /** Thrown when structured completion is requested but no provider is configured. */

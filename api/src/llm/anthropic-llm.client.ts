@@ -1,8 +1,11 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { Logger } from '@nestjs/common';
-import type { z } from 'zod';
+import { z } from 'zod';
 import {
+  type ChatRequest,
+  type ChatStreamEvent,
+  type ChatTool,
   type LlmClient,
   type LlmUsage,
   type StructuredCompletionRequest,
@@ -12,6 +15,8 @@ import { estimateCostUsd } from './pricing';
 
 const DEFAULT_MAX_TOKENS = 8000;
 const BACKOFF_BASE_MS = 500;
+const CHAT_MAX_TOKENS = 4000;
+const MAX_TOOL_ITERATIONS = 6;
 
 /**
  * Real LlmClient backed by the Anthropic Messages API.
@@ -105,6 +110,140 @@ export class AnthropicLlmClient implements LlmClient {
       error: lastError instanceof Error ? lastError.message : String(lastError),
     });
     throw lastError;
+  }
+
+  /**
+   * Streaming chat with a read-only tool loop. Yields text deltas as they
+   * arrive, a `tool_use` event per tool the model invokes, and a final `done`
+   * with aggregated usage. Capped at MAX_TOOL_ITERATIONS so a loop can't run
+   * away. Tool inputs are validated against each tool's schema before running.
+   */
+  async *chatStream(request: ChatRequest): AsyncGenerator<ChatStreamEvent> {
+    const toolsByName = new Map(request.tools.map((t) => [t.name, t]));
+    const toolDefs = request.tools.map((t) => ({
+      name: t.name,
+      description: t.description,
+      input_schema: z.toJSONSchema(t.inputSchema) as Anthropic.Tool.InputSchema,
+    }));
+
+    const messages: Anthropic.MessageParam[] = request.messages.map((m) => ({
+      role: m.role,
+      content: m.content,
+    }));
+
+    let usage: LlmUsage | null = null;
+
+    try {
+      for (let iter = 0; iter < MAX_TOOL_ITERATIONS; iter++) {
+        const stream = this.client.messages.stream({
+          model: this.model,
+          max_tokens: request.maxTokens ?? CHAT_MAX_TOKENS,
+          thinking: { type: 'adaptive' },
+          output_config: { effort: request.effort ?? 'medium' },
+          system: request.system,
+          tools: toolDefs,
+          messages,
+        });
+
+        for await (const event of stream) {
+          if (
+            event.type === 'content_block_delta' &&
+            event.delta.type === 'text_delta'
+          ) {
+            yield { type: 'text', delta: event.delta.text };
+          } else if (
+            event.type === 'content_block_start' &&
+            event.content_block.type === 'tool_use'
+          ) {
+            yield { type: 'tool_use', name: event.content_block.name };
+          }
+        }
+
+        const message = await stream.finalMessage();
+        usage = this.mergeUsage(usage, this.toUsage(message.usage));
+
+        if (message.stop_reason === 'refusal') {
+          yield {
+            type: 'text',
+            delta: '\n\n(I can’t help with that request.)',
+          };
+          break;
+        }
+
+        const toolUses = message.content.filter(
+          (b): b is Anthropic.ToolUseBlock => b.type === 'tool_use',
+        );
+        if (message.stop_reason !== 'tool_use' || toolUses.length === 0) {
+          break;
+        }
+
+        messages.push({ role: 'assistant', content: message.content });
+        const results: Anthropic.ToolResultBlockParam[] = [];
+        for (const use of toolUses) {
+          results.push(await this.runTool(toolsByName, use));
+        }
+        messages.push({ role: 'user', content: results });
+      }
+
+      yield { type: 'done', usage };
+    } catch (error) {
+      this.logger.error({
+        msg: 'llm.chat.failed',
+        error: error instanceof Error ? error.message : String(error),
+      });
+      yield {
+        type: 'error',
+        message: 'The assistant hit an error while answering.',
+      };
+    }
+  }
+
+  private async runTool(
+    toolsByName: Map<string, ChatTool>,
+    use: Anthropic.ToolUseBlock,
+  ): Promise<Anthropic.ToolResultBlockParam> {
+    const tool = toolsByName.get(use.name);
+    if (!tool) {
+      return {
+        type: 'tool_result',
+        tool_use_id: use.id,
+        is_error: true,
+        content: `Unknown tool: ${use.name}`,
+      };
+    }
+    const parsed = tool.inputSchema.safeParse(use.input);
+    if (!parsed.success) {
+      return {
+        type: 'tool_result',
+        tool_use_id: use.id,
+        is_error: true,
+        content: `Invalid input for ${use.name}: ${parsed.error.message}`,
+      };
+    }
+    try {
+      const output = await tool.run(parsed.data);
+      return { type: 'tool_result', tool_use_id: use.id, content: output };
+    } catch (error) {
+      return {
+        type: 'tool_result',
+        tool_use_id: use.id,
+        is_error: true,
+        content: error instanceof Error ? error.message : 'tool failed',
+      };
+    }
+  }
+
+  private mergeUsage(prev: LlmUsage | null, next: LlmUsage): LlmUsage {
+    if (!prev) {
+      return next;
+    }
+    return {
+      model: next.model,
+      inputTokens: prev.inputTokens + next.inputTokens,
+      outputTokens: prev.outputTokens + next.outputTokens,
+      cacheReadTokens: prev.cacheReadTokens + next.cacheReadTokens,
+      costUsd: prev.costUsd + next.costUsd,
+    };
   }
 
   private toUsage(usage: Anthropic.Messages.Usage): LlmUsage {
