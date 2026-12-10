@@ -1,0 +1,47 @@
+import Anthropic from '@anthropic-ai/sdk';
+import { Global, Logger, Module } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { AnthropicLlmClient } from './anthropic-llm.client';
+import { FakeLlmClient } from './fake-llm.client';
+import { LLM_CLIENT, type LlmClient } from './llm-client.interface';
+
+const LLM_REQUEST_TIMEOUT_MS = 60_000;
+
+/**
+ * Wires the LlmClient seam. When ANTHROPIC_API_KEY is set we use the real
+ * Anthropic client; otherwise we fall back to the FakeLlmClient so the app
+ * (and CI) runs with no key — LLM-backed features degrade to deterministic
+ * behaviour instead of crashing. Global so any feature module can inject it.
+ */
+@Global()
+@Module({
+  providers: [
+    {
+      provide: LLM_CLIENT,
+      inject: [ConfigService],
+      useFactory: (config: ConfigService): LlmClient => {
+        const logger = new Logger('LlmModule');
+        const apiKey = config.get<string>('ANTHROPIC_API_KEY');
+        const model =
+          config.get<string>('ANTHROPIC_MODEL') ?? 'claude-opus-5-5';
+
+        if (!apiKey) {
+          logger.warn(
+            'ANTHROPIC_API_KEY not set — using FakeLlmClient. LLM features are disabled.',
+          );
+          return new FakeLlmClient();
+        }
+
+        logger.log(`LLM enabled (model: ${model})`);
+        const anthropic = new Anthropic({
+          apiKey,
+          timeout: LLM_REQUEST_TIMEOUT_MS,
+          maxRetries: 0, // our client owns retries/backoff
+        });
+        return new AnthropicLlmClient(anthropic, model);
+      },
+    },
+  ],
+  exports: [LLM_CLIENT],
+})
+export class LlmModule {}

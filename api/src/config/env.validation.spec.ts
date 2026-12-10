@@ -41,4 +41,22 @@ describe('validateEnv', () => {
       validateEnv({ DATABASE_URL: 'postgresql://u:p@localhost:5435/db' }),
     ).not.toThrow();
   });
+
+  it('leaves ANTHROPIC_API_KEY unset and defaults the model', () => {
+    const env = validateEnv(base);
+
+    expect(env.ANTHROPIC_API_KEY).toBeUndefined();
+    expect(env.ANTHROPIC_MODEL).toBe('claude-opus-5-5');
+  });
+
+  it('keeps a provided ANTHROPIC_API_KEY and model', () => {
+    const env = validateEnv({
+      ...base,
+      ANTHROPIC_API_KEY: 'sk-ant-test',
+      ANTHROPIC_MODEL: 'claude-sonnet-5-5',
+    });
+
+    expect(env.ANTHROPIC_API_KEY).toBe('sk-ant-test');
+    expect(env.ANTHROPIC_MODEL).toBe('claude-sonnet-5-5');
+  });
 });

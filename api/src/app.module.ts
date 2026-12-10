@@ -10,6 +10,7 @@ import { validateEnv } from './config/env.validation';
 import { loggerParams } from './logging/logger.config';
 import { HealthModule } from './health/health.module';
 import { ApplicationsModule } from './applications/applications.module';
+import { LlmModule } from './llm/llm.module';
 
 @Module({
   imports: [
@@ -27,6 +28,7 @@ import { ApplicationsModule } from './applications/applications.module';
         synchronize: false,
       }),
     }),
+    LlmModule,
     HealthModule,
     ApplicationsModule,
   ],
