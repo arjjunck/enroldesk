@@ -124,7 +124,9 @@ describe('Applications (e2e)', () => {
     expect(page1.body.nextCursor).not.toBeNull();
 
     const page2 = await http()
-      .get(`/applications?limit=2&cursor=${encodeURIComponent(page1.body.nextCursor)}`)
+      .get(
+        `/applications?limit=2&cursor=${encodeURIComponent(page1.body.nextCursor)}`,
+      )
       .expect(200);
     expect(page2.body.items).toHaveLength(1);
     expect(page2.body.nextCursor).toBeNull();
