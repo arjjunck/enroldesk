@@ -1,10 +1,15 @@
+import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { Logger } from 'nestjs-pino';
 import { AppModule } from './app.module';
-import { ValidationPipe } from '@nestjs/common';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  // bufferLogs so startup logs are held until the pino logger is installed,
+  // then replayed through it (no stray console logger during boot).
+  const app = await NestFactory.create(AppModule, { bufferLogs: true });
+  app.useLogger(app.get(Logger));
+
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
@@ -21,6 +26,7 @@ async function bootstrap() {
     .map((origin) => origin.trim())
     .filter(Boolean);
   app.enableCors({ origin: corsOrigins });
+
   const config = new DocumentBuilder()
     .setTitle('EnrolDesk API')
     .setDescription('Enrolment and compliance API for provider staff')
@@ -29,9 +35,10 @@ async function bootstrap() {
   const document = SwaggerModule.createDocument(app, config);
   SwaggerModule.setup('docs', app, document);
 
+  const logger = app.get(Logger);
   const port = process.env.PORT ?? 4000;
   await app.listen(port);
-  console.log(`EnrolDesk API listening on http://localhost:${port}`);
-  console.log(`API docs at http://localhost:${port}/docs`);
+  logger.log(`EnrolDesk API listening on http://localhost:${port}`);
+  logger.log(`API docs at http://localhost:${port}/docs`);
 }
 void bootstrap();
