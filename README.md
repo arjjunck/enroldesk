@@ -16,6 +16,7 @@ application** — a human always makes the call.
 
 ## Contents
 
+- [Project status](#project-status)
 - [What it does](#what-it-does)
 - [Architecture](#architecture)
 - [Tech stack](#tech-stack)
@@ -31,6 +32,55 @@ application** — a human always makes the call.
 - [Documentation](#documentation)
 
 ---
+
+## Project status
+
+Built one milestone at a time (see [`docs/ROADMAP.md`](docs/ROADMAP.md) for the
+detailed plan). Legend: ✅ done · 🟡 in review (open PR) · ⬜ not started ·
+➖ out of scope.
+
+### Done
+
+**Phase 1 — Prototype** ✅
+- 1.1 Service tests (fake repo, full service coverage); clean migrations
+- 1.2 Indexes & query performance (100k synthetic seed, `EXPLAIN (ANALYZE)`,
+  composite index, keyset/cursor pagination)
+- 1.3 Next.js web app (App Router, TS strict; API types generated from OpenAPI)
+- 1.4 Prototype ADRs & README
+
+**Phase 2 — Engineering quality** 🟡 _(complete, in review as open PRs)_
+- 2.1 GitHub repo, branch protection, PR template, CODEOWNERS, Dependabot
+- 2.2 Zod env validation at startup; structured JSON logging (request id, PII
+  redaction); one consistent error-response shape
+- 2.3 Test pyramid — Jest (unit), Supertest (API e2e) against a real test DB,
+  Vitest (web components), Playwright (browser e2e)
+- 2.4 GitHub Actions CI (API, Web, E2E jobs with a Postgres service)
+- 2.5 Agent guides (`AGENTS.md`, `CLAUDE.md`), spec template, review checklist
+- 2.6 Docker — multi-stage non-root images; `docker compose` `full` profile
+
+### Remaining
+
+**Phase 3 — AI & agentic features** ⬜ _(needs an `ANTHROPIC_API_KEY`)_
+- 3.1 LLM foundation (`LlmClient` + `AnthropicLlmClient` + `FakeLlmClient`;
+  Zod-validated structured output, retries/timeouts, token/cost logging)
+- 3.2 ⭐ Compliance Check Agent — deterministic rules + an LLM tool-calling
+  agent that **flags** problems (never approves/rejects)
+- 3.3 Evaluations (golden dataset, precision/recall per code, CI threshold)
+- 3.4 RAG over policy docs ➖ **out of scope here** (handled in a separate
+  project)
+- 3.5 Staff AI Assistant (`POST /assistant/chat` over SSE; read-only tools)
+- 3.6 MCP server exposing EnrolDesk tools
+
+**Phase 4 — Multi-tenancy, auth & security** ⬜
+- 4.1 Multi-tenant data model · 4.2 PostgreSQL Row-Level Security ·
+  4.3 OIDC login & roles (Keycloak) · 4.4 Audit log & data protection
+
+**Phase 5 — Event-driven systems & adapters** ⬜
+- 5.1 Events & background jobs (Redis + BullMQ, outbox) · 5.2 Third-party
+  adapters (mock verifier & duplicate-subscriber) · 5.3 Final pre-production
+  review
+
+**Phase 6 — Production** ➖ out of scope for now (Terraform/AWS, Sentry, PostHog).
 
 ## What it does
 
