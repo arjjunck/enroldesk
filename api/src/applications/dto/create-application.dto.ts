@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+
 import {
   IsDateString,
   IsEmail,
@@ -12,6 +13,7 @@ import {
 import { EligibilityProgram } from '../application.entity';
 //data transfer object for creating a new application
 export class CreateApplicationDto {
+
   @ApiProperty({ example: 'Maria' })
   @IsString()
   @IsNotEmpty()
