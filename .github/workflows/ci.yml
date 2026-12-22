@@ -52,6 +52,8 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm run test:e2e
+      - name: Compliance eval (precision/recall gate)
+        run: npm run eval:compliance
 
   web:
     name: Web
