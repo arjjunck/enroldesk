@@ -24,6 +24,7 @@ export function createAssistantTools(
   findings: Repository<ComplianceFinding>,
   citedIds: Set<string>,
   now: Date,
+  providerId: string,
 ): ChatTool[] {
   return [
     {
@@ -43,10 +44,11 @@ export function createAssistantTools(
         };
         const qb = applications
           .createQueryBuilder('a')
+          .where('a.provider_id = :providerId', { providerId })
           .orderBy('a.created_at', 'DESC')
           .take(limit ?? SEARCH_LIMIT);
         if (status) {
-          qb.where('a.status = :status', { status });
+          qb.andWhere('a.status = :status', { status });
         }
         const rows = await qb.getMany();
         const summaries = rows.map((a) => {
@@ -66,7 +68,7 @@ export function createAssistantTools(
       inputSchema: z.object({ id: z.string().uuid() }),
       run: async (input) => {
         const { id } = input as { id: string };
-        const app = await applications.findOneBy({ id });
+        const app = await applications.findOneBy({ id, providerId });
         if (!app) {
           return JSON.stringify({ error: 'not_found', id });
         }
@@ -82,7 +84,7 @@ export function createAssistantTools(
       run: async (input) => {
         const { applicationId } = input as { applicationId: string };
         const rows = await findings.find({
-          where: { applicationId },
+          where: { applicationId, providerId },
           order: { createdAt: 'ASC' },
         });
         citedIds.add(applicationId);

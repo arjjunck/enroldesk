@@ -1,4 +1,5 @@
 import { EnrolDeskClient, type FetchLike } from './enroldesk-client';
+import { DEFAULT_PROVIDER_ID } from '../providers/provider.constants';
 import { createMcpTools } from './tools';
 
 /**
@@ -11,7 +12,8 @@ import { createMcpTools } from './tools';
  * via dynamic import() inside an async main() rather than a static import.
  *
  * Run (after `npm run build`): `node dist/mcp/server.js`
- * Configure the API base URL with ENROLDESK_API_URL (default localhost:4000).
+ * Configure with ENROLDESK_API_URL (default localhost:4000) and
+ * ENROLDESK_PROVIDER_ID (the tenant this server acts for; default provider).
  */
 async function main(): Promise<void> {
   const { McpServer } = await import('@modelcontextprotocol/sdk/server/mcp.js');
@@ -19,7 +21,12 @@ async function main(): Promise<void> {
     await import('@modelcontextprotocol/sdk/server/stdio.js');
 
   const baseUrl = process.env.ENROLDESK_API_URL ?? 'http://localhost:4000';
-  const client = new EnrolDeskClient(baseUrl, fetch as unknown as FetchLike);
+  const providerId = process.env.ENROLDESK_PROVIDER_ID ?? DEFAULT_PROVIDER_ID;
+  const client = new EnrolDeskClient(
+    baseUrl,
+    providerId,
+    fetch as unknown as FetchLike,
+  );
 
   const server = new McpServer({ name: 'enroldesk', version: '1.0.0' });
 

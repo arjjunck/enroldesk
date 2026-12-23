@@ -26,7 +26,10 @@ start:dev` in `api/`, Postgres up on `:5435`), then:
 cd api && npm run mcp
 ```
 
-Configure the base URL with `ENROLDESK_API_URL` (default `http://localhost:4000`).
+Configure with `ENROLDESK_API_URL` (default `http://localhost:4000`) and
+`ENROLDESK_PROVIDER_ID` — the tenant this server acts for, sent as `X-Provider-Id`
+on every request (default: the seeded default provider). The API is multi-tenant,
+so the server only ever sees that one provider's data.
 `run_compliance_check` and the LLM-backed findings need `ANTHROPIC_API_KEY` set
 for the API process; without it the deterministic rules still run.
 
@@ -41,7 +44,10 @@ Build once (`npm run build` in `api/`), then add to
     "enroldesk": {
       "command": "node",
       "args": ["/absolute/path/to/enroldesk/api/dist/mcp/server.js"],
-      "env": { "ENROLDESK_API_URL": "http://localhost:4000" }
+      "env": {
+        "ENROLDESK_API_URL": "http://localhost:4000",
+        "ENROLDESK_PROVIDER_ID": "00000000-0000-4000-8000-000000000001"
+      }
     }
   }
 }

@@ -1,10 +1,25 @@
-import { Body, Controller, HttpCode, Post, Res } from '@nestjs/common';
-import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  Body,
+  Controller,
+  HttpCode,
+  Post,
+  Res,
+  UseGuards,
+} from '@nestjs/common';
+import { ApiHeader, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { AssistantService } from './assistant.service';
 import { AssistantChatDto } from './dto/assistant-chat.dto';
+import { ProviderId } from '../tenant/provider-id.decorator';
+import { TenantGuard } from '../tenant/tenant.guard';
 
 @ApiTags('assistant')
+@ApiHeader({
+  name: 'X-Provider-Id',
+  description: 'Current tenant (provider) id',
+  required: true,
+})
+@UseGuards(TenantGuard)
 @Controller('assistant')
 export class AssistantController {
   constructor(private readonly assistant: AssistantService) {}
@@ -18,6 +33,7 @@ export class AssistantController {
       'The assistant is read-only and never changes an application.',
   })
   async chat(
+    @ProviderId() providerId: string,
     @Body() dto: AssistantChatDto,
     @Res() res: Response,
   ): Promise<void> {
@@ -31,7 +47,7 @@ export class AssistantController {
     res.flushHeaders?.();
 
     try {
-      for await (const event of this.assistant.chat(dto.messages)) {
+      for await (const event of this.assistant.chat(providerId, dto.messages)) {
         res.write(`event: ${event.event}\n`);
         res.write(`data: ${JSON.stringify(event.data)}\n\n`);
       }
