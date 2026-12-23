@@ -10,6 +10,7 @@ const NOW = new Date('2026-01-01T00:00:00Z');
 function makeApplication(overrides: Partial<Application> = {}): Application {
   return {
     id: 'app-1',
+    providerId: 'provider-1',
     firstName: 'Maria',
     lastName: 'Lopez',
     dateOfBirth: '1985-04-12',

@@ -48,6 +48,10 @@ export class ComplianceFinding {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 
+  @ApiProperty({ format: 'uuid', description: 'Owning tenant (provider)' })
+  @Column({ name: 'provider_id', type: 'uuid' })
+  providerId!: string;
+
   @ApiProperty({ format: 'uuid' })
   @Column({ name: 'application_id', type: 'uuid' })
   applicationId!: string;

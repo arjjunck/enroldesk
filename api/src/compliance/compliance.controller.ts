@@ -5,8 +5,10 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  UseGuards,
 } from '@nestjs/common';
 import {
+  ApiHeader,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
@@ -14,8 +16,16 @@ import {
 } from '@nestjs/swagger';
 import { ComplianceService } from './compliance.service';
 import { ComplianceCheckResultDto } from './dto/compliance-check-result.dto';
+import { ProviderId } from '../tenant/provider-id.decorator';
+import { TenantGuard } from '../tenant/tenant.guard';
 
 @ApiTags('compliance')
+@ApiHeader({
+  name: 'X-Provider-Id',
+  description: 'Current tenant (provider) id',
+  required: true,
+})
+@UseGuards(TenantGuard)
 @Controller('applications/:id')
 export class ComplianceController {
   constructor(private readonly compliance: ComplianceService) {}
@@ -31,9 +41,10 @@ export class ComplianceController {
   @ApiOkResponse({ type: ComplianceCheckResultDto })
   @ApiNotFoundResponse({ description: 'No application with this id' })
   runCheck(
+    @ProviderId() providerId: string,
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<ComplianceCheckResultDto> {
-    return this.compliance.runCheck(id);
+    return this.compliance.runCheck(providerId, id);
   }
 
   @Get('compliance-findings')
@@ -43,8 +54,9 @@ export class ComplianceController {
   @ApiOkResponse({ type: ComplianceCheckResultDto })
   @ApiNotFoundResponse({ description: 'No application with this id' })
   getFindings(
+    @ProviderId() providerId: string,
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<ComplianceCheckResultDto> {
-    return this.compliance.getResult(id);
+    return this.compliance.getResult(providerId, id);
   }
 }
