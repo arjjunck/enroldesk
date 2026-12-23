@@ -16,12 +16,13 @@ export class ApplicationsService {
     private readonly repo: Repository<Application>,
   ) {}
 
-  create(dto: CreateApplicationDto): Promise<Application> {
+  create(providerId: string, dto: CreateApplicationDto): Promise<Application> {
     // Copy each field explicitly rather than spreading the DTO instance.
     // This is an allowlist: only known columns can ever be written, so a
     // future extra property on the DTO can't silently slip into the entity
     // (defence in depth on top of the controller's whitelist ValidationPipe).
     const application = this.repo.create({
+      providerId,
       firstName: dto.firstName,
       lastName: dto.lastName,
       dateOfBirth: dto.dateOfBirth,
@@ -47,12 +48,16 @@ export class ApplicationsService {
    * a second COUNT query.
    */
   async findAll(
+    providerId: string,
     query: ListApplicationsQuery,
   ): Promise<PaginatedApplicationsDto> {
     const limit = query.limit ?? DEFAULT_LIMIT;
 
     const qb = this.repo
       .createQueryBuilder('a')
+      // Tenant scope first: every row this query can ever see belongs to the
+      // caller's provider. 4.2 backs this with row-level security.
+      .where('a.provider_id = :providerId', { providerId })
       .orderBy('a.created_at', 'DESC')
       .addOrderBy('a.id', 'DESC')
       .take(limit + 1);
@@ -81,8 +86,10 @@ export class ApplicationsService {
     return { items, nextCursor };
   }
 
-  async findOne(id: string): Promise<Application> {
-    const application = await this.repo.findOneBy({ id });
+  async findOne(providerId: string, id: string): Promise<Application> {
+    // Scoped by provider: another tenant's id is indistinguishable from a
+    // non-existent one — same 404, no existence leak across tenants.
+    const application = await this.repo.findOneBy({ id, providerId });
     if (!application) {
       throw new NotFoundException(`Application ${id} not found`);
     }

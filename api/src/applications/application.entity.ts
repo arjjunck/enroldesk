@@ -35,6 +35,10 @@ export class Application {
   @PrimaryGeneratedColumn('uuid')
   id!: string;
 
+  @ApiProperty({ format: 'uuid', description: 'Owning tenant (provider)' })
+  @Column({ name: 'provider_id', type: 'uuid' })
+  providerId!: string;
+
   @ApiProperty({ example: 'Maria' })
   @Column({ name: 'first_name', type: 'varchar', length: 100 })
   firstName!: string;

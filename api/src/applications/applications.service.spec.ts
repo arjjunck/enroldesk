@@ -19,6 +19,7 @@ import { CreateApplicationDto } from './dto/create-application.dto';
  * Postgres does with the composite index.
  */
 class FakeQueryBuilder {
+  private providerFilter?: string;
   private statusFilter?: ApplicationStatus;
   private cursor?: { createdAt: string; id: string };
   private limit = Infinity;
@@ -35,7 +36,16 @@ class FakeQueryBuilder {
     this.limit = n;
     return this;
   }
+  where(_sql: string, params: Record<string, unknown>): this {
+    return this.applyParams(params);
+  }
   andWhere(_sql: string, params: Record<string, unknown>): this {
+    return this.applyParams(params);
+  }
+  private applyParams(params: Record<string, unknown>): this {
+    if (params.providerId !== undefined) {
+      this.providerFilter = params.providerId as string;
+    }
     if (params.status !== undefined) {
       this.statusFilter = params.status as ApplicationStatus;
     }
@@ -49,6 +59,9 @@ class FakeQueryBuilder {
   }
   getMany(): Promise<Application[]> {
     let result = [...this.rows];
+    if (this.providerFilter) {
+      result = result.filter((r) => r.providerId === this.providerFilter);
+    }
     if (this.statusFilter) {
       result = result.filter((r) => r.status === this.statusFilter);
     }
@@ -95,10 +108,22 @@ class FakeApplicationRepository {
     return new FakeQueryBuilder(this.rows);
   }
 
-  findOneBy(where: { id: string }): Promise<Application | null> {
-    return Promise.resolve(this.rows.find((r) => r.id === where.id) ?? null);
+  findOneBy(where: {
+    id: string;
+    providerId?: string;
+  }): Promise<Application | null> {
+    return Promise.resolve(
+      this.rows.find(
+        (r) =>
+          r.id === where.id &&
+          (where.providerId === undefined || r.providerId === where.providerId),
+      ) ?? null,
+    );
   }
 }
+
+const PROVIDER_A = '00000000-0000-0000-0000-00000000000a';
+const PROVIDER_B = '00000000-0000-0000-0000-00000000000b';
 
 const dto: CreateApplicationDto = {
   firstName: 'Maria',
@@ -116,9 +141,11 @@ const dto: CreateApplicationDto = {
 function row(
   minutesAgo: number,
   status: ApplicationStatus = ApplicationStatus.SUBMITTED,
+  providerId: string = PROVIDER_A,
 ): Application {
   return Object.assign(new Application(), {
     id: randomUUID(),
+    providerId,
     status,
     createdAt: new Date(Date.now() - minutesAgo * 60_000),
   });
@@ -140,21 +167,23 @@ describe('ApplicationsService', () => {
   });
 
   it('creates an application with status "submitted"', async () => {
-    const created = await service.create(dto);
+    const created = await service.create(PROVIDER_A, dto);
 
     expect(created.id).toBeDefined();
     expect(created.status).toBe(ApplicationStatus.SUBMITTED);
+    expect(created.providerId).toBe(PROVIDER_A);
     expect(repo.rows).toHaveLength(1);
   });
 
   it('stores a missing email as null', async () => {
-    const created = await service.create(dto);
+    const created = await service.create(PROVIDER_A, dto);
 
     expect(created.email).toBeNull();
   });
 
   it('keeps a provided email', async () => {
     const created = await service.create(
+      PROVIDER_A,
       Object.assign({}, dto, { email: 'maria@example.com' }),
     );
 
@@ -162,24 +191,51 @@ describe('ApplicationsService', () => {
   });
 
   it('finds an application by id', async () => {
-    const created = await service.create(dto);
+    const created = await service.create(PROVIDER_A, dto);
 
-    const found = await service.findOne(created.id);
+    const found = await service.findOne(PROVIDER_A, created.id);
 
     expect(found.firstName).toBe('Maria');
   });
 
   it('throws NotFoundException for an unknown id', async () => {
-    await expect(service.findOne(randomUUID())).rejects.toThrow(
+    await expect(service.findOne(PROVIDER_A, randomUUID())).rejects.toThrow(
       NotFoundException,
     );
+  });
+
+  it('findOne is tenant-scoped: another provider cannot read the row (404)', async () => {
+    const created = await service.create(PROVIDER_A, dto);
+
+    // Provider B asks for Provider A's application by its real id.
+    await expect(service.findOne(PROVIDER_B, created.id)).rejects.toThrow(
+      NotFoundException,
+    );
+    // Its true owner still sees it.
+    await expect(
+      service.findOne(PROVIDER_A, created.id),
+    ).resolves.toMatchObject({ id: created.id });
+  });
+
+  it('findAll is tenant-scoped: returns only the caller provider rows', async () => {
+    repo.rows.push(row(1, ApplicationStatus.SUBMITTED, PROVIDER_A));
+    repo.rows.push(row(2, ApplicationStatus.SUBMITTED, PROVIDER_A));
+    repo.rows.push(row(3, ApplicationStatus.SUBMITTED, PROVIDER_B));
+
+    const forA = await service.findAll(PROVIDER_A, {});
+    expect(forA.items).toHaveLength(2);
+    expect(forA.items.every((a) => a.providerId === PROVIDER_A)).toBe(true);
+
+    const forB = await service.findAll(PROVIDER_B, {});
+    expect(forB.items).toHaveLength(1);
+    expect(forB.items[0].providerId).toBe(PROVIDER_B);
   });
 
   it('findAll returns only applications matching the status filter', async () => {
     repo.rows.push(row(1, ApplicationStatus.SUBMITTED));
     repo.rows.push(row(2, ApplicationStatus.IN_REVIEW));
 
-    const { items } = await service.findAll({
+    const { items } = await service.findAll(PROVIDER_A, {
       status: ApplicationStatus.IN_REVIEW,
     });
 
@@ -190,7 +246,7 @@ describe('ApplicationsService', () => {
   it('findAll returns every application when no status filter is given', async () => {
     repo.rows.push(row(1), row(2), row(3));
 
-    const { items } = await service.findAll({});
+    const { items } = await service.findAll(PROVIDER_A, {});
 
     expect(items).toHaveLength(3);
   });
@@ -200,7 +256,7 @@ describe('ApplicationsService', () => {
     const oldest = row(10);
     repo.rows.push(oldest, newest);
 
-    const { items } = await service.findAll({});
+    const { items } = await service.findAll(PROVIDER_A, {});
 
     expect(items[0].id).toBe(newest.id);
     expect(items[1].id).toBe(oldest.id);
@@ -209,11 +265,11 @@ describe('ApplicationsService', () => {
   it('findAll returns a nextCursor only when more rows remain', async () => {
     repo.rows.push(row(1), row(2), row(3));
 
-    const firstPage = await service.findAll({ limit: 2 });
+    const firstPage = await service.findAll(PROVIDER_A, { limit: 2 });
     expect(firstPage.items).toHaveLength(2);
     expect(firstPage.nextCursor).not.toBeNull();
 
-    const lastPage = await service.findAll({
+    const lastPage = await service.findAll(PROVIDER_A, {
       limit: 2,
       cursor: firstPage.nextCursor!,
     });
@@ -228,7 +284,7 @@ describe('ApplicationsService', () => {
     const seen: string[] = [];
     let cursor: string | null = null;
     do {
-      const page = await service.findAll({
+      const page = await service.findAll(PROVIDER_A, {
         limit: 2,
         cursor: cursor ?? undefined,
       });
@@ -245,7 +301,9 @@ describe('ApplicationsService', () => {
     const rows = [row(1), row(2), row(3)];
     repo.rows.push(...rows);
 
-    const { items, nextCursor } = await service.findAll({ limit: 2 });
+    const { items, nextCursor } = await service.findAll(PROVIDER_A, {
+      limit: 2,
+    });
     const decoded = decodeCursor(nextCursor!);
 
     expect(decoded.id).toBe(items[1].id);

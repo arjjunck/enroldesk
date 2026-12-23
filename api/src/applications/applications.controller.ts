@@ -6,10 +6,12 @@ import {
   ParseUUIDPipe,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiCreatedResponse,
+  ApiHeader,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiTags,
@@ -19,8 +21,16 @@ import { ApplicationsService } from './applications.service';
 import { CreateApplicationDto } from './dto/create-application.dto';
 import { ListApplicationsQuery } from './dto/list-applications.query';
 import { PaginatedApplicationsDto } from './dto/paginated-applications.dto';
+import { ProviderId } from '../tenant/provider-id.decorator';
+import { TenantGuard } from '../tenant/tenant.guard';
 
 @ApiTags('applications')
+@ApiHeader({
+  name: 'X-Provider-Id',
+  description: 'Current tenant (provider) id',
+  required: true,
+})
+@UseGuards(TenantGuard)
 @Controller('applications')
 export class ApplicationsController {
   constructor(private readonly applicationsService: ApplicationsService) {}
@@ -28,8 +38,11 @@ export class ApplicationsController {
   @Post()
   @ApiCreatedResponse({ description: 'Application created', type: Application })
   @ApiBadRequestResponse({ description: 'Validation failed' })
-  create(@Body() dto: CreateApplicationDto): Promise<Application> {
-    return this.applicationsService.create(dto);
+  create(
+    @ProviderId() providerId: string,
+    @Body() dto: CreateApplicationDto,
+  ): Promise<Application> {
+    return this.applicationsService.create(providerId, dto);
   }
 
   @Get()
@@ -38,15 +51,19 @@ export class ApplicationsController {
     type: PaginatedApplicationsDto,
   })
   findAll(
+    @ProviderId() providerId: string,
     @Query() query: ListApplicationsQuery,
   ): Promise<PaginatedApplicationsDto> {
-    return this.applicationsService.findAll(query);
+    return this.applicationsService.findAll(providerId, query);
   }
 
   @Get(':id')
   @ApiOkResponse({ description: 'The application', type: Application })
   @ApiNotFoundResponse({ description: 'No application with this id' })
-  findOne(@Param('id', ParseUUIDPipe) id: string): Promise<Application> {
-    return this.applicationsService.findOne(id);
+  findOne(
+    @ProviderId() providerId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<Application> {
+    return this.applicationsService.findOne(providerId, id);
   }
 }

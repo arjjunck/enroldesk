@@ -2,6 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { createTestApp } from './test-app';
+import { DEFAULT_PROVIDER_ID } from '../src/providers/provider.constants';
 
 const basePayload = {
   firstName: 'Maria',
@@ -40,6 +41,7 @@ describe('Compliance (e2e)', () => {
   ): Promise<string> {
     const res = await http()
       .post('/applications')
+      .set('X-Provider-Id', DEFAULT_PROVIDER_ID)
       .send({ ...basePayload, ...overrides })
       .expect(201);
     return res.body.id as string;
@@ -72,7 +74,10 @@ describe('Compliance (e2e)', () => {
       ]),
     );
     // Hard rule: the check never approves or rejects.
-    const appAfter = await http().get(`/applications/${id}`).expect(200);
+    const appAfter = await http()
+      .get(`/applications/${id}`)
+      .set('X-Provider-Id', DEFAULT_PROVIDER_ID)
+      .expect(200);
     expect(appAfter.body.status).toBe('submitted');
   });
 
