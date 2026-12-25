@@ -13,6 +13,7 @@ import { ProviderIdNotNullAndIndexes1797100000000 } from '../src/migrations/1797
 import { EnableRowLevelSecurity1797200000000 } from '../src/migrations/1797200000000-EnableRowLevelSecurity';
 import { CreateAuditEvents1797300000000 } from '../src/migrations/1797300000000-CreateAuditEvents';
 import { CreateOutboxEvents1797400000000 } from '../src/migrations/1797400000000-CreateOutboxEvents';
+import { AddExternalFindingEnums1797500000000 } from '../src/migrations/1797500000000-AddExternalFindingEnums';
 
 const TEST_DB_NAME = 'enroldesk_test';
 
@@ -59,6 +60,7 @@ function testDataSource(): DataSource {
       EnableRowLevelSecurity1797200000000,
       CreateAuditEvents1797300000000,
       CreateOutboxEvents1797400000000,
+      AddExternalFindingEnums1797500000000,
     ],
     synchronize: false,
   });

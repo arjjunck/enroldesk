@@ -11,6 +11,7 @@ import {
   type DuplicateMatches,
   runDeterministicRules,
 } from './rules/deterministic-rules';
+import { ExternalChecksService } from '../external/external-checks.service';
 
 export interface ComplianceCheckResult {
   applicationId: string;
@@ -27,6 +28,7 @@ export class ComplianceService {
     private readonly findingRepo: Repository<ComplianceFinding>,
     private readonly agent: ComplianceAgent,
     private readonly tenant: TenantContext,
+    private readonly externalChecks: ExternalChecksService,
   ) {}
 
   // Repositories bound to the request's RLS transaction (or the injected ones
@@ -68,7 +70,16 @@ export class ComplianceService {
       ruleFindings.map((f) => f.code),
     );
 
-    const drafts: DraftFinding[] = [...ruleFindings, ...llmFindings];
+    // Third-party adapters (eligibility verifier + duplicate registry). Receives
+    // only the PII-minimised summary, and never throws — a down dependency
+    // degrades to an advisory finding rather than failing the run.
+    const externalFindings = await this.externalChecks.run(summary);
+
+    const drafts: DraftFinding[] = [
+      ...ruleFindings,
+      ...llmFindings,
+      ...externalFindings,
+    ];
     const saved = await this.persist(providerId, applicationId, drafts);
 
     return { applicationId, llmEnabled: this.agent.enabled, findings: saved };
