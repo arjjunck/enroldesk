@@ -8,6 +8,7 @@ import { AddApplicationsStatusCreatedAtIndex1796404900000 } from '../src/migrati
 import { CreateComplianceFindings1796920000000 } from '../src/migrations/1796920000000-CreateComplianceFindings';
 import { CreateProvidersAndAddProviderId1797000000000 } from '../src/migrations/1797000000000-CreateProvidersAndAddProviderId';
 import { ProviderIdNotNullAndIndexes1797100000000 } from '../src/migrations/1797100000000-ProviderIdNotNullAndIndexes';
+import { EnableRowLevelSecurity1797200000000 } from '../src/migrations/1797200000000-EnableRowLevelSecurity';
 
 const TEST_DB_NAME = 'enroldesk_test';
 
@@ -45,6 +46,7 @@ function testDataSource(): DataSource {
       CreateComplianceFindings1796920000000,
       CreateProvidersAndAddProviderId1797000000000,
       ProviderIdNotNullAndIndexes1797100000000,
+      EnableRowLevelSecurity1797200000000,
     ],
     synchronize: false,
   });

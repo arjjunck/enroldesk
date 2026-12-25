@@ -7,6 +7,7 @@ import {
   Post,
   Query,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
@@ -23,6 +24,7 @@ import { ListApplicationsQuery } from './dto/list-applications.query';
 import { PaginatedApplicationsDto } from './dto/paginated-applications.dto';
 import { ProviderId } from '../tenant/provider-id.decorator';
 import { TenantGuard } from '../tenant/tenant.guard';
+import { TenantTransactionInterceptor } from '../tenant/tenant-transaction.interceptor';
 
 @ApiTags('applications')
 @ApiHeader({
@@ -31,6 +33,8 @@ import { TenantGuard } from '../tenant/tenant.guard';
   required: true,
 })
 @UseGuards(TenantGuard)
+// Every read and write runs inside the per-request RLS transaction.
+@UseInterceptors(TenantTransactionInterceptor)
 @Controller('applications')
 export class ApplicationsController {
   constructor(private readonly applicationsService: ApplicationsService) {}

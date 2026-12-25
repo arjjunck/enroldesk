@@ -6,6 +6,7 @@ import {
   ParseUUIDPipe,
   Post,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import {
   ApiHeader,
@@ -18,6 +19,7 @@ import { ComplianceService } from './compliance.service';
 import { ComplianceCheckResultDto } from './dto/compliance-check-result.dto';
 import { ProviderId } from '../tenant/provider-id.decorator';
 import { TenantGuard } from '../tenant/tenant.guard';
+import { TenantTransactionInterceptor } from '../tenant/tenant-transaction.interceptor';
 
 @ApiTags('compliance')
 @ApiHeader({
@@ -26,6 +28,8 @@ import { TenantGuard } from '../tenant/tenant.guard';
   required: true,
 })
 @UseGuards(TenantGuard)
+// Reads + the persist transaction run inside the per-request RLS transaction.
+@UseInterceptors(TenantTransactionInterceptor)
 @Controller('applications/:id')
 export class ComplianceController {
   constructor(private readonly compliance: ComplianceService) {}

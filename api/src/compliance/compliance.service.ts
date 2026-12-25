@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, Repository } from 'typeorm';
 import { Application } from '../applications/application.entity';
+import { TenantContext } from '../tenant/tenant-context';
 import { ComplianceAgent } from './compliance.agent';
 import { ComplianceFinding } from './compliance-finding.entity';
 import type { DraftFinding } from './compliance.types';
@@ -21,11 +22,23 @@ export interface ComplianceCheckResult {
 export class ComplianceService {
   constructor(
     @InjectRepository(Application)
-    private readonly applications: Repository<Application>,
+    private readonly applicationRepo: Repository<Application>,
     @InjectRepository(ComplianceFinding)
-    private readonly findings: Repository<ComplianceFinding>,
+    private readonly findingRepo: Repository<ComplianceFinding>,
     private readonly agent: ComplianceAgent,
+    private readonly tenant: TenantContext,
   ) {}
+
+  // Repositories bound to the request's RLS transaction (or the injected ones
+  // outside a request). Both tables carry row-level security, so every read and
+  // write below must run on the tenant connection.
+  private get applications(): Repository<Application> {
+    return this.tenant.scoped(this.applicationRepo);
+  }
+
+  private get findings(): Repository<ComplianceFinding> {
+    return this.tenant.scoped(this.findingRepo);
+  }
 
   /**
    * Run deterministic rules + the LLM agent, then persist the result. Idempotent:

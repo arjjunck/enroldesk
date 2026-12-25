@@ -10,6 +10,7 @@ import {
 import { ApplicationsService } from './applications.service';
 import { decodeCursor } from './cursor';
 import { CreateApplicationDto } from './dto/create-application.dto';
+import { TenantContext } from '../tenant/tenant-context';
 
 /**
  * In-memory stand-in for the parts of TypeORM's QueryBuilder that
@@ -161,6 +162,9 @@ describe('ApplicationsService', () => {
       providers: [
         ApplicationsService,
         { provide: getRepositoryToken(Application), useValue: repo },
+        // No request is active in a unit test, so TenantContext.scoped() returns
+        // the fake repo above unchanged — the RLS transaction is exercised in e2e.
+        TenantContext,
       ],
     }).compile();
     service = moduleRef.get(ApplicationsService);

@@ -6,6 +6,7 @@ import { decodeCursor, encodeCursor } from './cursor';
 import { CreateApplicationDto } from './dto/create-application.dto';
 import { PaginatedApplicationsDto } from './dto/paginated-applications.dto';
 import { ListApplicationsQuery } from './dto/list-applications.query';
+import { TenantContext } from '../tenant/tenant-context';
 
 const DEFAULT_LIMIT = 50;
 
@@ -14,14 +15,24 @@ export class ApplicationsService {
   constructor(
     @InjectRepository(Application)
     private readonly repo: Repository<Application>,
+    private readonly tenant: TenantContext,
   ) {}
+
+  /**
+   * The repository bound to the request's RLS transaction, so the database
+   * enforces tenant isolation on top of the explicit `provider_id` filters
+   * below. Falls back to the injected repository outside a request.
+   */
+  private get applications(): Repository<Application> {
+    return this.tenant.scoped(this.repo);
+  }
 
   create(providerId: string, dto: CreateApplicationDto): Promise<Application> {
     // Copy each field explicitly rather than spreading the DTO instance.
     // This is an allowlist: only known columns can ever be written, so a
     // future extra property on the DTO can't silently slip into the entity
     // (defence in depth on top of the controller's whitelist ValidationPipe).
-    const application = this.repo.create({
+    const application = this.applications.create({
       providerId,
       firstName: dto.firstName,
       lastName: dto.lastName,
@@ -34,7 +45,7 @@ export class ApplicationsService {
       zipCode: dto.zipCode,
       eligibilityProgram: dto.eligibilityProgram,
     });
-    return this.repo.save(application);
+    return this.applications.save(application);
   }
 
   /**
@@ -53,7 +64,7 @@ export class ApplicationsService {
   ): Promise<PaginatedApplicationsDto> {
     const limit = query.limit ?? DEFAULT_LIMIT;
 
-    const qb = this.repo
+    const qb = this.applications
       .createQueryBuilder('a')
       // Tenant scope first: every row this query can ever see belongs to the
       // caller's provider. 4.2 backs this with row-level security.
@@ -89,7 +100,7 @@ export class ApplicationsService {
   async findOne(providerId: string, id: string): Promise<Application> {
     // Scoped by provider: another tenant's id is indistinguishable from a
     // non-existent one — same 404, no existence leak across tenants.
-    const application = await this.repo.findOneBy({ id, providerId });
+    const application = await this.applications.findOneBy({ id, providerId });
     if (!application) {
       throw new NotFoundException(`Application ${id} not found`);
     }
