@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AuthModule } from '../auth/auth.module';
 import { ProvidersModule } from '../providers/providers.module';
 import { TenantContext } from './tenant-context';
 import { TenantGuard } from './tenant.guard';
@@ -14,16 +15,17 @@ import { TenantTransactionInterceptor } from './tenant-transaction.interceptor';
  * `@UseGuards(TenantGuard)` + `@UseInterceptors(TenantTransactionInterceptor)`.
  */
 @Module({
-  imports: [ProvidersModule],
+  imports: [ProvidersModule, AuthModule],
   providers: [TenantGuard, TenantContext, TenantTransactionInterceptor],
-  // Re-export ProvidersModule: @UseGuards(TenantGuard) instantiates the guard in
-  // the consuming module's injector, so that module needs the guard's own
-  // dependency (the Provider repository) visible too.
+  // Re-export ProvidersModule + AuthModule: @UseGuards(TenantGuard) instantiates
+  // the guard in the consuming module's injector, so that module needs the
+  // guard's own dependencies (Provider repository, AuthService) visible too.
   exports: [
     TenantGuard,
     TenantContext,
     TenantTransactionInterceptor,
     ProvidersModule,
+    AuthModule,
   ],
 })
 export class TenantModule {}

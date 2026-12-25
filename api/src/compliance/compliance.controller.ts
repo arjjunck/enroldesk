@@ -20,6 +20,8 @@ import { ComplianceCheckResultDto } from './dto/compliance-check-result.dto';
 import { ProviderId } from '../tenant/provider-id.decorator';
 import { TenantGuard } from '../tenant/tenant.guard';
 import { TenantTransactionInterceptor } from '../tenant/tenant-transaction.interceptor';
+import { Roles } from '../auth/roles.decorator';
+import { RolesGuard } from '../auth/roles.guard';
 
 @ApiTags('compliance')
 @ApiHeader({
@@ -27,7 +29,8 @@ import { TenantTransactionInterceptor } from '../tenant/tenant-transaction.inter
   description: 'Current tenant (provider) id',
   required: true,
 })
-@UseGuards(TenantGuard)
+// TenantGuard resolves the principal, then RolesGuard enforces any @Roles().
+@UseGuards(TenantGuard, RolesGuard)
 // Reads + the persist transaction run inside the per-request RLS transaction.
 @UseInterceptors(TenantTransactionInterceptor)
 @Controller('applications/:id')
@@ -36,6 +39,10 @@ export class ComplianceController {
 
   @Post('compliance-check')
   @HttpCode(200)
+  // Triggering a check is a staff action; reading findings (below) is open to
+  // any authenticated tenant user. In header mode the dev principal has these
+  // roles, so local dev and existing e2e are unaffected.
+  @Roles('staff', 'admin')
   @ApiOperation({
     summary: 'Run the compliance check',
     description:
