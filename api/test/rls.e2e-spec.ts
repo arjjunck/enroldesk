@@ -68,8 +68,9 @@ describe('Row-level security (e2e)', () => {
   });
 
   afterAll(async () => {
+    // Leave provider B in place: other specs create it too (idempotently), and
+    // audit_events rows may reference it (FK RESTRICT). Just clear its rows.
     await ds.query('TRUNCATE TABLE applications CASCADE');
-    await ds.query(`DELETE FROM providers WHERE id = $1`, [PROVIDER_B]);
     await app.close();
   });
 

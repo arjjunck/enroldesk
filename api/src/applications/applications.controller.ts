@@ -25,6 +25,8 @@ import { PaginatedApplicationsDto } from './dto/paginated-applications.dto';
 import { ProviderId } from '../tenant/provider-id.decorator';
 import { TenantGuard } from '../tenant/tenant.guard';
 import { TenantTransactionInterceptor } from '../tenant/tenant-transaction.interceptor';
+import { Audit } from '../audit/audit.decorator';
+import { AuditInterceptor } from '../audit/audit.interceptor';
 
 @ApiTags('applications')
 @ApiHeader({
@@ -33,13 +35,15 @@ import { TenantTransactionInterceptor } from '../tenant/tenant-transaction.inter
   required: true,
 })
 @UseGuards(TenantGuard)
-// Every read and write runs inside the per-request RLS transaction.
-@UseInterceptors(TenantTransactionInterceptor)
+// Audit (outermost) records @Audit()-marked routes after the tenant transaction
+// has settled; the tenant transaction wraps the handler with RLS.
+@UseInterceptors(AuditInterceptor, TenantTransactionInterceptor)
 @Controller('applications')
 export class ApplicationsController {
   constructor(private readonly applicationsService: ApplicationsService) {}
 
   @Post()
+  @Audit('application.create', 'application')
   @ApiCreatedResponse({ description: 'Application created', type: Application })
   @ApiBadRequestResponse({ description: 'Validation failed' })
   create(
@@ -62,6 +66,7 @@ export class ApplicationsController {
   }
 
   @Get(':id')
+  @Audit('application.read', 'application')
   @ApiOkResponse({ description: 'The application', type: Application })
   @ApiNotFoundResponse({ description: 'No application with this id' })
   findOne(

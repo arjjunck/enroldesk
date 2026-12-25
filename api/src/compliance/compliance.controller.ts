@@ -22,6 +22,8 @@ import { TenantGuard } from '../tenant/tenant.guard';
 import { TenantTransactionInterceptor } from '../tenant/tenant-transaction.interceptor';
 import { Roles } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
+import { Audit } from '../audit/audit.decorator';
+import { AuditInterceptor } from '../audit/audit.interceptor';
 
 @ApiTags('compliance')
 @ApiHeader({
@@ -31,8 +33,9 @@ import { RolesGuard } from '../auth/roles.guard';
 })
 // TenantGuard resolves the principal, then RolesGuard enforces any @Roles().
 @UseGuards(TenantGuard, RolesGuard)
-// Reads + the persist transaction run inside the per-request RLS transaction.
-@UseInterceptors(TenantTransactionInterceptor)
+// Audit (outermost) records the action; the tenant transaction wraps the
+// handler (reads + the persist transaction) with RLS.
+@UseInterceptors(AuditInterceptor, TenantTransactionInterceptor)
 @Controller('applications/:id')
 export class ComplianceController {
   constructor(private readonly compliance: ComplianceService) {}
@@ -43,6 +46,7 @@ export class ComplianceController {
   // any authenticated tenant user. In header mode the dev principal has these
   // roles, so local dev and existing e2e are unaffected.
   @Roles('staff', 'admin')
+  @Audit('compliance.run', 'application')
   @ApiOperation({
     summary: 'Run the compliance check',
     description:
@@ -59,6 +63,7 @@ export class ComplianceController {
   }
 
   @Get('compliance-findings')
+  @Audit('compliance.read', 'application')
   @ApiOperation({
     summary: 'List stored compliance findings for an application',
   })
