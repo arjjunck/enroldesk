@@ -85,7 +85,16 @@ export class OutboxRelay implements OnModuleInit, OnModuleDestroy {
               applicationId: row.aggregateId,
               eventType: row.eventType,
             },
-            { jobId: row.id, removeOnComplete: true, removeOnFail: 100 },
+            {
+              // jobId = outbox row id makes enqueue idempotent (BullMQ dedupes).
+              jobId: row.id,
+              removeOnComplete: true,
+              // Retry transient worker failures, then leave the job in BullMQ's
+              // failed set — our dead-letter queue, kept for inspection/replay.
+              attempts: 3,
+              backoff: { type: 'exponential', delay: 1_000 },
+              removeOnFail: false,
+            },
           );
         }
         await this.repo.update(row.id, { publishedAt: new Date() });
