@@ -35,6 +35,10 @@ export const envSchema = z
     // Dev/test shortcut: verify HS256 tokens with this shared secret instead of a
     // real IdP. Never set this in production.
     AUTH_DEV_SECRET: z.string().min(16).optional(),
+    // --- Phase 5.1: events / background jobs ---
+    // Redis connection for BullMQ. Optional: when unset, the outbox still
+    // records events but the relay/worker don't start (async processing is off).
+    REDIS_URL: z.url({ protocol: /^rediss?$/ }).optional(),
   })
   .refine(
     (env) =>
