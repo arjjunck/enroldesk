@@ -14,6 +14,15 @@ export const API_URL =
     ? (process.env.API_URL_INTERNAL ?? PUBLIC_API_URL)
     : PUBLIC_API_URL;
 
+// The API is multi-tenant and requires a provider per request. In local dev the
+// API runs in header mode (AUTH_MODE=header), so the web app names its tenant
+// with the X-Provider-Id header, defaulting to the seeded default provider.
+// In production the API runs in oidc mode and ignores this header, taking the
+// provider from the user's access token instead (web login is a follow-up).
+const PROVIDER_ID =
+  process.env.NEXT_PUBLIC_PROVIDER_ID ??
+  '00000000-0000-4000-8000-000000000001';
+
 /**
  * Typed API client generated from the NestJS OpenAPI schema.
  * Regenerate types with `npm run gen:api` (needs the API running on :4000).
@@ -21,7 +30,10 @@ export const API_URL =
  * No hand-written request/response types live in the web app — they all come
  * from ./api-types, so a backend contract change surfaces here as a TS error.
  */
-export const api = createClient<paths>({ baseUrl: API_URL });
+export const api = createClient<paths>({
+  baseUrl: API_URL,
+  headers: { 'X-Provider-Id': PROVIDER_ID },
+});
 
 export type Application = components['schemas']['Application'];
 export type CreateApplicationInput =
