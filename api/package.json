@@ -23,6 +23,7 @@
     "test:debug": "node --inspect-brk --experimental-vm-modules -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
     "test:e2e": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --config ./test/jest-e2e.json --runInBand",
     "eval:compliance": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --config ./test/jest-eval.json",
+    "eval:cascade": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --config ./test/jest-eval.json cascade",
     "migration:generate": "npm run build && typeorm migration:generate -d dist/data-source.js",
     "migration:run": "npm run build && typeorm migration:run -d dist/data-source.js",
     "migration:run:prod": "typeorm migration:run -d dist/data-source.js",
