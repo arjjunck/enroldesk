@@ -80,6 +80,13 @@ describe('validateEnv', () => {
     ).toThrow();
   });
 
+  it('parses COMPLIANCE_JUDGE as a boolean and defaults it off', () => {
+    expect(validateEnv(base).COMPLIANCE_JUDGE).toBe(false);
+    expect(validateEnv({ ...base, COMPLIANCE_JUDGE: 'true' })).toMatchObject({
+      COMPLIANCE_JUDGE: true,
+    });
+  });
+
   it('parses COMPLIANCE_CASCADE as a real boolean, not a truthy string', () => {
     expect(validateEnv({ ...base, COMPLIANCE_CASCADE: 'false' })).toMatchObject(
       { COMPLIANCE_CASCADE: false },

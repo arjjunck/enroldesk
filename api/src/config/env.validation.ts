@@ -40,6 +40,12 @@ export const envSchema = z
       .enum(['true', 'false'])
       .default('false')
       .transform((v) => v === 'true'),
+    // LLM-as-judge guardrail: a second model reviews the agent's findings and
+    // drops off-policy ones. Deterministic PII redaction runs regardless.
+    COMPLIANCE_JUDGE: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((v) => v === 'true'),
     // --- Phase 4.3: authentication ---
     // How the tenant (and, in oidc mode, the user + roles) is resolved per request:
     //   header -> trust the X-Provider-Id header (local dev / tests only)
