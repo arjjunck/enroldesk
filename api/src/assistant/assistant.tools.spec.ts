@@ -14,10 +14,12 @@ import type { ChatTool } from '../llm/llm-client.interface';
 import { createAssistantTools } from './assistant.tools';
 
 const NOW = new Date('2026-01-01T00:00:00Z');
+const PROVIDER = '00000000-0000-4000-8000-00000000000a';
 
 function makeApplication(overrides: Partial<Application> = {}): Application {
   return {
     id: 'app-1',
+    providerId: PROVIDER,
     firstName: 'Maria',
     lastName: 'Lopez',
     dateOfBirth: '1985-04-12',
@@ -63,6 +65,7 @@ describe('createAssistantTools', () => {
       findings as unknown as Repository<ComplianceFinding>,
       cited,
       NOW,
+      PROVIDER,
     );
   });
 
@@ -78,6 +81,11 @@ describe('createAssistantTools', () => {
     applications.findOneBy.mockResolvedValue(makeApplication());
     const out = await toolByName(tools, 'get_application').run({ id: 'app-1' });
 
+    // Scoped to the caller's provider.
+    expect(applications.findOneBy).toHaveBeenCalledWith({
+      id: 'app-1',
+      providerId: PROVIDER,
+    });
     expect(cited.has('app-1')).toBe(true);
     expect(out).not.toContain('Maria');
     expect(out).not.toContain('maria@example.com');
@@ -116,6 +124,10 @@ describe('createAssistantTools', () => {
       applicationId: 'app-1',
     });
 
+    expect(findings.find).toHaveBeenCalledWith({
+      where: { applicationId: 'app-1', providerId: PROVIDER },
+      order: { createdAt: 'ASC' },
+    });
     expect(cited.has('app-1')).toBe(true);
     const parsed = JSON.parse(out);
     expect(parsed.findings).toHaveLength(1);
@@ -144,6 +156,9 @@ describe('createAssistantTools', () => {
     });
 
     expect(qb.take).toHaveBeenCalledWith(5);
+    expect(qb.where).toHaveBeenCalledWith('a.provider_id = :providerId', {
+      providerId: PROVIDER,
+    });
     expect(cited.has('app-1')).toBe(true);
     expect(cited.has('app-2')).toBe(true);
     expect(out).not.toContain('Maria');

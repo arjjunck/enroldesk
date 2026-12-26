@@ -23,13 +23,25 @@ const rawApp: RawApplication & Record<string, unknown> = {
   createdAt: '2026-01-01T00:00:00.000Z',
 };
 
+const TENANT = '00000000-0000-4000-8000-00000000000a';
+
+interface Call {
+  url: string;
+  method: string;
+  providerId?: string;
+}
+
 function fakeFetch(
   status: number,
   body: unknown,
-  calls: { url: string; method: string }[] = [],
+  calls: Call[] = [],
 ): FetchLike {
   return (url, init) => {
-    calls.push({ url, method: init?.method ?? 'GET' });
+    calls.push({
+      url,
+      method: init?.method ?? 'GET',
+      providerId: init?.headers?.['X-Provider-Id'],
+    });
     return Promise.resolve({
       ok: status < 400,
       status,
@@ -73,9 +85,10 @@ describe('minimiseApplication', () => {
 
 describe('EnrolDeskClient', () => {
   it('search minimises each application and preserves the cursor', async () => {
-    const calls: { url: string; method: string }[] = [];
+    const calls: Call[] = [];
     const client = new EnrolDeskClient(
       'http://api',
+      TENANT,
       fakeFetch(200, { items: [rawApp], nextCursor: 'c1' }, calls),
       () => NOW,
     );
@@ -88,6 +101,7 @@ describe('EnrolDeskClient', () => {
     expect(calls[0].url).toBe(
       'http://api/applications?status=submitted&limit=5',
     );
+    expect(calls[0].providerId).toBe(TENANT); // tenant header sent
     expect(res.nextCursor).toBe('c1');
     expect(res.applications[0].hasEmail).toBe(true);
     expect(JSON.stringify(res)).not.toContain('maria@example.com');
@@ -96,6 +110,7 @@ describe('EnrolDeskClient', () => {
   it('get minimises a single application', async () => {
     const client = new EnrolDeskClient(
       'http://api',
+      TENANT,
       fakeFetch(200, rawApp),
       () => NOW,
     );
@@ -105,10 +120,11 @@ describe('EnrolDeskClient', () => {
   });
 
   it('runComplianceCheck POSTs and passes findings through', async () => {
-    const calls: { url: string; method: string }[] = [];
+    const calls: Call[] = [];
     const payload = { applicationId: 'app-1', llmEnabled: false, findings: [] };
     const client = new EnrolDeskClient(
       'http://api',
+      TENANT,
       fakeFetch(200, payload, calls),
     );
 
@@ -117,6 +133,7 @@ describe('EnrolDeskClient', () => {
     expect(calls[0]).toEqual({
       url: 'http://api/applications/app-1/compliance-check',
       method: 'POST',
+      providerId: TENANT,
     });
     expect(res).toEqual(payload);
   });
@@ -124,6 +141,7 @@ describe('EnrolDeskClient', () => {
   it('throws on a non-OK response', async () => {
     const client = new EnrolDeskClient(
       'http://api',
+      TENANT,
       fakeFetch(404, { message: 'nope' }),
     );
     await expect(client.getApplication('missing')).rejects.toThrow(

@@ -7,9 +7,15 @@ import { ComplianceAgent } from './compliance.agent';
 import { ComplianceController } from './compliance.controller';
 import { ComplianceFinding } from './compliance-finding.entity';
 import { ComplianceService } from './compliance.service';
+import { TenantModule } from '../tenant/tenant.module';
+import { AuditModule } from '../audit/audit.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Application, ComplianceFinding])],
+  imports: [
+    TypeOrmModule.forFeature([Application, ComplianceFinding]),
+    TenantModule,
+    AuditModule,
+  ],
   providers: [
     ComplianceService,
     {

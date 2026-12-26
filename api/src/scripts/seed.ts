@@ -6,6 +6,7 @@ import {
   ApplicationStatus,
   EligibilityProgram,
 } from '../applications/application.entity';
+import { DEFAULT_PROVIDER_ID } from '../providers/provider.constants';
 
 /**
  * Seed the `applications` table with synthetic US data for performance work.
@@ -37,6 +38,8 @@ function buildRow(): Partial<Application> {
   const firstName = faker.person.firstName();
   const lastName = faker.person.lastName();
   return {
+    // All synthetic rows belong to the seeded default provider.
+    providerId: DEFAULT_PROVIDER_ID,
     firstName,
     lastName,
     dateOfBirth: randomDateOfBirth(),
@@ -72,7 +75,8 @@ async function main(): Promise<void> {
   const ds = await AppDataSource.initialize();
   try {
     console.log(`Truncating applications and seeding ${COUNT} rows...`);
-    await ds.query('TRUNCATE TABLE "applications"');
+    // CASCADE: compliance_findings has a FK to applications.
+    await ds.query('TRUNCATE TABLE "applications" CASCADE');
 
     const repo = ds.getRepository(Application);
     for (let inserted = 0; inserted < COUNT; inserted += BATCH_SIZE) {

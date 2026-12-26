@@ -49,6 +49,7 @@ export class AssistantService {
    * (application ids referenced), `error`, and a terminating `done`.
    */
   async *chat(
+    providerId: string,
     messages: StructuredPromptMessage[],
   ): AsyncGenerator<AssistantSseEvent> {
     const citedIds = new Set<string>();
@@ -61,6 +62,7 @@ export class AssistantService {
         this.findings,
         citedIds,
         now,
+        providerId,
       ),
       maxTokens: 4000,
       effort: 'medium',

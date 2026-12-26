@@ -64,6 +64,7 @@ export function minimiseApplication(
 export class EnrolDeskClient {
   constructor(
     private readonly baseUrl: string,
+    private readonly providerId: string,
     private readonly fetchImpl: FetchLike,
     private readonly now: () => Date = () => new Date(),
   ) {}
@@ -71,7 +72,12 @@ export class EnrolDeskClient {
   private async request(path: string, method = 'GET'): Promise<unknown> {
     const res = await this.fetchImpl(`${this.baseUrl}${path}`, {
       method,
-      headers: { accept: 'application/json' },
+      headers: {
+        accept: 'application/json',
+        // The API is multi-tenant: the MCP server acts for one configured
+        // provider and must identify it on every request.
+        'X-Provider-Id': this.providerId,
+      },
     });
     const text = await res.text();
     if (!res.ok) {

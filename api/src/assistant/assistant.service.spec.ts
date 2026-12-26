@@ -20,6 +20,7 @@ async function collect(
   return events;
 }
 
+const PROVIDER = '00000000-0000-4000-8000-00000000000a';
 const ask = [{ role: 'user' as const, content: 'How many applications?' }];
 
 describe('AssistantService', () => {
@@ -32,7 +33,7 @@ describe('AssistantService', () => {
       { type: 'done', usage: null },
     ]);
 
-    const events = await collect(service(llm).chat(ask));
+    const events = await collect(service(llm).chat(PROVIDER, ask));
 
     expect(events.map((e) => e.event)).toEqual([
       'token',
@@ -51,7 +52,7 @@ describe('AssistantService', () => {
     const svc = service(llm);
 
     expect(svc.enabled).toBe(false);
-    const events = await collect(svc.chat(ask));
+    const events = await collect(svc.chat(PROVIDER, ask));
 
     expect(events[0].event).toBe('token');
     expect(String(events[0].data.text)).toContain('ANTHROPIC_API_KEY');
@@ -65,7 +66,7 @@ describe('AssistantService', () => {
       { type: 'done', usage: null },
     ]);
 
-    const events = await collect(service(llm).chat(ask));
+    const events = await collect(service(llm).chat(PROVIDER, ask));
     expect(events.map((e) => e.event)).toEqual(['error', 'citations', 'done']);
     expect(events[0].data).toEqual({ message: 'boom' });
   });

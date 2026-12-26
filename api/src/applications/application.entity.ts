@@ -29,11 +29,19 @@ export enum ApplicationStatus {
 // created_at DESC and the id DESC tie-breaker — lives in the migration
 // AddApplicationsStatusCreatedAtIndex; this decorator documents the columns.
 @Index('IDX_applications_status_created_at', ['status', 'createdAt'])
+// Tenant-scoped keyset list index (provider_id, created_at DESC, id DESC); the
+// authoritative definition with the DESC ordering lives in the contract
+// migration ProviderIdNotNullAndIndexes.
+@Index('IDX_applications_provider_created_at', ['providerId', 'createdAt'])
 @Entity('applications')
 export class Application {
   @ApiProperty({ format: 'uuid' })
   @PrimaryGeneratedColumn('uuid')
   id!: string;
+
+  @ApiProperty({ format: 'uuid', description: 'Owning tenant (provider)' })
+  @Column({ name: 'provider_id', type: 'uuid' })
+  providerId!: string;
 
   @ApiProperty({ example: 'Maria' })
   @Column({ name: 'first_name', type: 'varchar', length: 100 })
