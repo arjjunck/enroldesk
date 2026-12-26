@@ -28,6 +28,12 @@ export const envSchema = z
     LLM_MODEL_FAST: z.string().min(1).default('claude-haiku-5-5'),
     LLM_MODEL_BALANCED: z.string().min(1).default('claude-sonnet-5-5'),
     LLM_MODEL_DEEP: z.string().min(1).default('claude-opus-5-5'),
+    // Model failover: when a tier's model is failing, fall back to a cheaper
+    // tier (deep → balanced → fast) via a per-model circuit breaker.
+    LLM_FAILOVER: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((v) => v === 'true'),
     // Compliance review cascade: triage on the fast tier, escalate to deep only
     // when warranted. Set to "false" to always run the deep model directly.
     COMPLIANCE_CASCADE: z
