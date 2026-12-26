@@ -33,6 +33,19 @@ const agentOutputSchema = z.object({
 
 type AgentOutput = z.infer<typeof agentOutputSchema>;
 
+/**
+ * The cascade's escalation rule: escalate the cheap fast-tier triage to the deep
+ * model when it raised any concern or asked for a deeper look. Exported as a
+ * pure function so the eval harness scores the *same* rule the agent runs —
+ * they can never drift.
+ */
+export function shouldEscalateToDeep(output: {
+  needsDeepReview: boolean;
+  findings: readonly unknown[];
+}): boolean {
+  return output.needsDeepReview || output.findings.length > 0;
+}
+
 const SYSTEM_PROMPT = `You are EnrolDesk's compliance REVIEW ASSISTANT for a subsidized-enrollment program.
 You are given a de-identified application summary and the deterministic rule findings already raised,
 and you surface ADDITIONAL compliance concerns a human reviewer should double-check.
@@ -105,7 +118,7 @@ export class ComplianceAgent {
       return [];
     }
 
-    const shouldEscalate = fast.needsDeepReview || fast.findings.length > 0;
+    const shouldEscalate = shouldEscalateToDeep(fast);
     if (!shouldEscalate) {
       this.logger.log({ msg: 'compliance.cascade.resolved', tier: 'fast' });
       return this.toFindings(fast, 'fast');
