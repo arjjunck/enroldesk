@@ -59,4 +59,30 @@ describe('validateEnv', () => {
     expect(env.ANTHROPIC_API_KEY).toBe('sk-ant-test');
     expect(env.ANTHROPIC_MODEL).toBe('claude-sonnet-5-5');
   });
+
+  it('defaults the per-tier models and enables the cascade', () => {
+    const env = validateEnv(base);
+
+    expect(env.LLM_MODEL_FAST).toBe('claude-haiku-5-5');
+    expect(env.LLM_MODEL_BALANCED).toBe('claude-sonnet-5-5');
+    expect(env.LLM_MODEL_DEEP).toBe('claude-opus-5-5');
+    expect(env.COMPLIANCE_CASCADE).toBe(true);
+  });
+
+  it('parses COMPLIANCE_CASCADE as a real boolean, not a truthy string', () => {
+    expect(validateEnv({ ...base, COMPLIANCE_CASCADE: 'false' })).toMatchObject(
+      { COMPLIANCE_CASCADE: false },
+    );
+    expect(validateEnv({ ...base, COMPLIANCE_CASCADE: 'true' })).toMatchObject({
+      COMPLIANCE_CASCADE: true,
+    });
+    // Only the two literals are valid — a stray value fails fast.
+    expect(() => validateEnv({ ...base, COMPLIANCE_CASCADE: 'yes' })).toThrow();
+  });
+
+  it('overrides a tier model from the environment', () => {
+    const env = validateEnv({ ...base, LLM_MODEL_FAST: 'claude-haiku-6' });
+
+    expect(env.LLM_MODEL_FAST).toBe('claude-haiku-6');
+  });
 });

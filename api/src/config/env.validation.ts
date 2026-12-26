@@ -20,7 +20,19 @@ export const envSchema = z.object({
   // --- Phase 3: LLM / agentic features ---
   // Optional: when unset, LLM features degrade to deterministic behaviour.
   ANTHROPIC_API_KEY: z.string().min(1).optional(),
+  // Fallback model used when a call site does not request a specific tier.
   ANTHROPIC_MODEL: z.string().min(1).default('claude-opus-5-5'),
+  // --- Phase 5+: multi-model orchestration ---
+  // Concrete model behind each capability tier (see model-tier.ts).
+  LLM_MODEL_FAST: z.string().min(1).default('claude-haiku-5-5'),
+  LLM_MODEL_BALANCED: z.string().min(1).default('claude-sonnet-5-5'),
+  LLM_MODEL_DEEP: z.string().min(1).default('claude-opus-5-5'),
+  // Compliance review cascade: triage on the fast tier, escalate to deep only
+  // when warranted. Set to "false" to always run the deep model directly.
+  COMPLIANCE_CASCADE: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((v) => v === 'true'),
 });
 
 export type Env = z.infer<typeof envSchema>;

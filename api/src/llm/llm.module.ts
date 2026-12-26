@@ -4,6 +4,7 @@ import { ConfigService } from '@nestjs/config';
 import { AnthropicLlmClient } from './anthropic-llm.client';
 import { FakeLlmClient } from './fake-llm.client';
 import { LLM_CLIENT, type LlmClient } from './llm-client.interface';
+import { DEFAULT_TIER_MODELS, type TierModels } from './model-tier';
 
 const LLM_REQUEST_TIMEOUT_MS = 60_000;
 
@@ -24,6 +25,15 @@ const LLM_REQUEST_TIMEOUT_MS = 60_000;
         const apiKey = config.get<string>('ANTHROPIC_API_KEY');
         const model =
           config.get<string>('ANTHROPIC_MODEL') ?? 'claude-opus-5-5';
+        const tierModels: TierModels = {
+          fast:
+            config.get<string>('LLM_MODEL_FAST') ?? DEFAULT_TIER_MODELS.fast,
+          balanced:
+            config.get<string>('LLM_MODEL_BALANCED') ??
+            DEFAULT_TIER_MODELS.balanced,
+          deep:
+            config.get<string>('LLM_MODEL_DEEP') ?? DEFAULT_TIER_MODELS.deep,
+        };
 
         if (!apiKey) {
           logger.warn(
@@ -32,13 +42,15 @@ const LLM_REQUEST_TIMEOUT_MS = 60_000;
           return new FakeLlmClient();
         }
 
-        logger.log(`LLM enabled (model: ${model})`);
+        logger.log(
+          `LLM enabled (default: ${model}; tiers: fast=${tierModels.fast}, balanced=${tierModels.balanced}, deep=${tierModels.deep})`,
+        );
         const anthropic = new Anthropic({
           apiKey,
           timeout: LLM_REQUEST_TIMEOUT_MS,
           maxRetries: 0, // our client owns retries/backoff
         });
-        return new AnthropicLlmClient(anthropic, model);
+        return new AnthropicLlmClient(anthropic, model, tierModels);
       },
     },
   ],

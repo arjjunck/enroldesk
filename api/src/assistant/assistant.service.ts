@@ -64,6 +64,8 @@ export class AssistantService {
       ),
       maxTokens: 4000,
       effort: 'medium',
+      // Interactive, lower-stakes: a mid-tier model keeps latency and cost down.
+      tier: 'balanced',
     };
 
     try {
