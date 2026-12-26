@@ -25,6 +25,7 @@ import { AuditModule } from '../audit/audit.module';
         new ComplianceAgent(
           llm,
           config.get<boolean>('COMPLIANCE_CASCADE') ?? true,
+          config.get<boolean>('COMPLIANCE_MULTI_AGENT') ?? false,
         ),
     },
   ],

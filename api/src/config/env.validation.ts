@@ -34,6 +34,12 @@ export const envSchema = z
       .enum(['true', 'false'])
       .default('true')
       .transform((v) => v === 'true'),
+    // Multi-agent decomposition: fan out to parallel specialist reviewers
+    // instead of one generalist review. Takes precedence over the cascade.
+    COMPLIANCE_MULTI_AGENT: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((v) => v === 'true'),
     // --- Phase 4.3: authentication ---
     // How the tenant (and, in oidc mode, the user + roles) is resolved per request:
     //   header -> trust the X-Provider-Id header (local dev / tests only)
