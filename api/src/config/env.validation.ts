@@ -6,22 +6,46 @@ import { z } from 'zod';
  * immediately with a clear message, instead of surfacing as a confusing runtime
  * error later (e.g. a connection failure deep in a request).
  */
-export const envSchema = z.object({
-  NODE_ENV: z
-    .enum(['development', 'test', 'production'])
-    .default('development'),
-  PORT: z.coerce.number().int().positive().default(4000),
-  DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
-  // Comma-separated list of allowed browser origins (CORS). Optional.
-  CORS_ORIGINS: z.string().optional(),
-  LOG_LEVEL: z
-    .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
-    .default('info'),
-  // --- Phase 3: LLM / agentic features ---
-  // Optional: when unset, LLM features degrade to deterministic behaviour.
-  ANTHROPIC_API_KEY: z.string().min(1).optional(),
-  ANTHROPIC_MODEL: z.string().min(1).default('claude-opus-5-5'),
-});
+export const envSchema = z
+  .object({
+    NODE_ENV: z
+      .enum(['development', 'test', 'production'])
+      .default('development'),
+    PORT: z.coerce.number().int().positive().default(4000),
+    DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+    // Comma-separated list of allowed browser origins (CORS). Optional.
+    CORS_ORIGINS: z.string().optional(),
+    LOG_LEVEL: z
+      .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
+      .default('info'),
+    // --- Phase 3: LLM / agentic features ---
+    // Optional: when unset, LLM features degrade to deterministic behaviour.
+    ANTHROPIC_API_KEY: z.string().min(1).optional(),
+    ANTHROPIC_MODEL: z.string().min(1).default('claude-opus-5-5'),
+    // --- Phase 4.3: authentication ---
+    // How the tenant (and, in oidc mode, the user + roles) is resolved per request:
+    //   header -> trust the X-Provider-Id header (local dev / tests only)
+    //   oidc   -> require a verified Bearer JWT
+    AUTH_MODE: z.enum(['header', 'oidc']).default('header'),
+    // OIDC verification (production). Issuer + audience are checked on every token.
+    OIDC_ISSUER: z.string().min(1).optional(),
+    OIDC_AUDIENCE: z.string().min(1).optional(),
+    // Remote JWKS endpoint for RS256 (e.g. Keycloak's .../certs).
+    OIDC_JWKS_URL: z.url().optional(),
+    // Dev/test shortcut: verify HS256 tokens with this shared secret instead of a
+    // real IdP. Never set this in production.
+    AUTH_DEV_SECRET: z.string().min(16).optional(),
+  })
+  .refine(
+    (env) =>
+      env.AUTH_MODE !== 'oidc' ||
+      Boolean(env.OIDC_JWKS_URL || env.AUTH_DEV_SECRET),
+    {
+      error:
+        'AUTH_MODE=oidc requires OIDC_JWKS_URL (production) or AUTH_DEV_SECRET (dev/test)',
+      path: ['AUTH_MODE'],
+    },
+  );
 
 export type Env = z.infer<typeof envSchema>;
 

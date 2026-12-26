@@ -2,6 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { createTestApp } from './test-app';
+import { DEFAULT_PROVIDER_ID } from '../src/providers/provider.constants';
 
 const basePayload = {
   firstName: 'Maria',
@@ -34,11 +35,19 @@ describe('Compliance (e2e)', () => {
   });
 
   const http = () => request(app.getHttpServer());
+  // Every tenant-scoped route needs the provider header; default-provider rows
+  // are what this suite works with.
+  const api = {
+    post: (url: string) =>
+      http().post(url).set('X-Provider-Id', DEFAULT_PROVIDER_ID),
+    get: (url: string) =>
+      http().get(url).set('X-Provider-Id', DEFAULT_PROVIDER_ID),
+  };
 
   async function createApplication(
     overrides: Record<string, unknown> = {},
   ): Promise<string> {
-    const res = await http()
+    const res = await api
       .post('/applications')
       .send({ ...basePayload, ...overrides })
       .expect(201);
@@ -58,7 +67,7 @@ describe('Compliance (e2e)', () => {
       zipCode: '78701',
     });
 
-    const res = await http()
+    const res = await api
       .post(`/applications/${id}/compliance-check`)
       .expect(200);
 
@@ -72,13 +81,16 @@ describe('Compliance (e2e)', () => {
       ]),
     );
     // Hard rule: the check never approves or rejects.
-    const appAfter = await http().get(`/applications/${id}`).expect(200);
+    const appAfter = await api
+      .get(`/applications/${id}`)
+      .set('X-Provider-Id', DEFAULT_PROVIDER_ID)
+      .expect(200);
     expect(appAfter.body.status).toBe('submitted');
   });
 
   it('produces no findings for a clean adult SNAP application', async () => {
     const id = await createApplication();
-    const res = await http()
+    const res = await api
       .post(`/applications/${id}/compliance-check`)
       .expect(200);
     expect(res.body.findings).toHaveLength(0);
@@ -91,7 +103,7 @@ describe('Compliance (e2e)', () => {
       addressLine1: '200 Other Ave',
     });
 
-    const res = await http()
+    const res = await api
       .post(`/applications/${second}/compliance-check`)
       .expect(200);
 
@@ -106,17 +118,17 @@ describe('Compliance (e2e)', () => {
   it('stores findings and is idempotent on re-run', async () => {
     const id = await createApplication({ dateOfBirth: '2015-06-01' });
 
-    const first = await http()
+    const first = await api
       .post(`/applications/${id}/compliance-check`)
       .expect(200);
-    const second = await http()
+    const second = await api
       .post(`/applications/${id}/compliance-check`)
       .expect(200);
 
     // Re-running replaces, not accumulates.
     expect(second.body.findings).toHaveLength(first.body.findings.length);
 
-    const listed = await http()
+    const listed = await api
       .get(`/applications/${id}/compliance-findings`)
       .expect(200);
     expect(codesOf(listed.body)).toContain('under_18');
@@ -124,13 +136,11 @@ describe('Compliance (e2e)', () => {
 
   it('returns 404 for an unknown application on both endpoints', async () => {
     const missing = 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d';
-    await http().post(`/applications/${missing}/compliance-check`).expect(404);
-    await http()
-      .get(`/applications/${missing}/compliance-findings`)
-      .expect(404);
+    await api.post(`/applications/${missing}/compliance-check`).expect(404);
+    await api.get(`/applications/${missing}/compliance-findings`).expect(404);
   });
 
   it('rejects a non-uuid id with 400', async () => {
-    await http().post('/applications/not-a-uuid/compliance-check').expect(400);
+    await api.post('/applications/not-a-uuid/compliance-check').expect(400);
   });
 });

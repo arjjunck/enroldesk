@@ -18,6 +18,7 @@ const NO_DUPES: DuplicateMatches = {
 function baseApplication(overrides: Partial<Application> = {}): Application {
   return {
     id: 'eval',
+    providerId: 'eval-provider',
     firstName: 'Test',
     lastName: 'Person',
     dateOfBirth: '1985-04-12',

@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, Repository } from 'typeorm';
 import { Application } from '../applications/application.entity';
+import { TenantContext } from '../tenant/tenant-context';
 import { ComplianceAgent } from './compliance.agent';
 import { ComplianceFinding } from './compliance-finding.entity';
 import type { DraftFinding } from './compliance.types';
@@ -21,19 +22,37 @@ export interface ComplianceCheckResult {
 export class ComplianceService {
   constructor(
     @InjectRepository(Application)
-    private readonly applications: Repository<Application>,
+    private readonly applicationRepo: Repository<Application>,
     @InjectRepository(ComplianceFinding)
-    private readonly findings: Repository<ComplianceFinding>,
+    private readonly findingRepo: Repository<ComplianceFinding>,
     private readonly agent: ComplianceAgent,
+    private readonly tenant: TenantContext,
   ) {}
+
+  // Repositories bound to the request's RLS transaction (or the injected ones
+  // outside a request). Both tables carry row-level security, so every read and
+  // write below must run on the tenant connection.
+  private get applications(): Repository<Application> {
+    return this.tenant.scoped(this.applicationRepo);
+  }
+
+  private get findings(): Repository<ComplianceFinding> {
+    return this.tenant.scoped(this.findingRepo);
+  }
 
   /**
    * Run deterministic rules + the LLM agent, then persist the result. Idempotent:
    * a re-run replaces the previous run's findings for this application. Never
    * touches the application's status — findings are advisory only.
    */
-  async runCheck(applicationId: string): Promise<ComplianceCheckResult> {
-    const application = await this.getApplicationOr404(applicationId);
+  async runCheck(
+    providerId: string,
+    applicationId: string,
+  ): Promise<ComplianceCheckResult> {
+    const application = await this.getApplicationOr404(
+      providerId,
+      applicationId,
+    );
     const now = new Date();
 
     const duplicates = await this.findDuplicates(application);
@@ -50,29 +69,34 @@ export class ComplianceService {
     );
 
     const drafts: DraftFinding[] = [...ruleFindings, ...llmFindings];
-    const saved = await this.persist(applicationId, drafts);
+    const saved = await this.persist(providerId, applicationId, drafts);
 
     return { applicationId, llmEnabled: this.agent.enabled, findings: saved };
   }
 
-  async getResult(applicationId: string): Promise<ComplianceCheckResult> {
-    await this.getApplicationOr404(applicationId);
+  async getResult(
+    providerId: string,
+    applicationId: string,
+  ): Promise<ComplianceCheckResult> {
+    await this.getApplicationOr404(providerId, applicationId);
     const findings = await this.findings.find({
-      where: { applicationId },
+      where: { applicationId, providerId },
       order: { createdAt: 'ASC', id: 'ASC' },
     });
     return { applicationId, llmEnabled: this.agent.enabled, findings };
   }
 
   private persist(
+    providerId: string,
     applicationId: string,
     drafts: DraftFinding[],
   ): Promise<ComplianceFinding[]> {
     return this.findings.manager.transaction(async (em) => {
-      await em.delete(ComplianceFinding, { applicationId });
+      await em.delete(ComplianceFinding, { applicationId, providerId });
       if (drafts.length > 0) {
         const rows = drafts.map((d) =>
           em.create(ComplianceFinding, {
+            providerId,
             applicationId,
             code: d.code,
             severity: d.severity,
@@ -85,14 +109,17 @@ export class ComplianceService {
         await em.save(rows);
       }
       return em.find(ComplianceFinding, {
-        where: { applicationId },
+        where: { applicationId, providerId },
         order: { createdAt: 'ASC', id: 'ASC' },
       });
     });
   }
 
-  private async getApplicationOr404(id: string): Promise<Application> {
-    const application = await this.applications.findOneBy({ id });
+  private async getApplicationOr404(
+    providerId: string,
+    id: string,
+  ): Promise<Application> {
+    const application = await this.applications.findOneBy({ id, providerId });
     if (!application) {
       throw new NotFoundException(`Application ${id} not found`);
     }
@@ -105,10 +132,14 @@ export class ComplianceService {
    * detection scales past the current page.
    */
   private async findDuplicates(app: Application): Promise<DuplicateMatches> {
+    // Tenant scope: duplicate detection must never match another provider's
+    // applications — that would be both a wrong signal and a cross-tenant PII
+    // leak. Every row considered belongs to this application's provider.
     const subscriberRows = await this.applications
       .createQueryBuilder('a')
       .select('a.id', 'id')
-      .where('a.id != :id', { id: app.id })
+      .where('a.provider_id = :providerId', { providerId: app.providerId })
+      .andWhere('a.id != :id', { id: app.id })
       .andWhere(
         new Brackets((qb) => {
           if (app.email) {
@@ -125,7 +156,8 @@ export class ComplianceService {
     const householdRows = await this.applications
       .createQueryBuilder('a')
       .select('a.id', 'id')
-      .where('a.id != :id', { id: app.id })
+      .where('a.provider_id = :providerId', { providerId: app.providerId })
+      .andWhere('a.id != :id', { id: app.id })
       .andWhere('LOWER(a.address_line1) = LOWER(:addr)', {
         addr: app.addressLine1,
       })
