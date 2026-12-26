@@ -7,7 +7,7 @@ import { ComplianceAgent } from './compliance.agent';
 import { ComplianceJudge } from './compliance.judge';
 import { ComplianceFinding } from './compliance-finding.entity';
 import type { DraftFinding } from './compliance.types';
-import { minimiseApplicationForLlm } from './pii';
+import { type MinimisedApplication, minimiseApplicationForLlm } from './pii';
 import {
   type DuplicateMatches,
   runDeterministicRules,
@@ -51,20 +51,10 @@ export class ComplianceService {
     providerId: string,
     applicationId: string,
   ): Promise<ComplianceCheckResult> {
-    const application = await this.getApplicationOr404(
+    const { summary, ruleFindings } = await this.buildReviewInputs(
       providerId,
       applicationId,
     );
-    const now = new Date();
-
-    const duplicates = await this.findDuplicates(application);
-    const ruleFindings = runDeterministicRules({
-      application,
-      now,
-      duplicates,
-    });
-
-    const summary = minimiseApplicationForLlm(application, now);
     const llmFindings = await this.agent.review(
       summary,
       ruleFindings.map((f) => f.code),
@@ -90,6 +80,43 @@ export class ComplianceService {
       order: { createdAt: 'ASC', id: 'ASC' },
     });
     return { applicationId, llmEnabled: this.agent.enabled, findings };
+  }
+
+  /**
+   * The deterministic half of a check: load the application, run the rules, and
+   * build the PII-minimised summary the LLM half consumes. Shared by the live
+   * `runCheck` and the batch path so both feed the model identical inputs.
+   */
+  async buildReviewInputs(
+    providerId: string,
+    applicationId: string,
+  ): Promise<{ summary: MinimisedApplication; ruleFindings: DraftFinding[] }> {
+    const application = await this.getApplicationOr404(
+      providerId,
+      applicationId,
+    );
+    const now = new Date();
+    const duplicates = await this.findDuplicates(application);
+    const ruleFindings = runDeterministicRules({
+      application,
+      now,
+      duplicates,
+    });
+    const summary = minimiseApplicationForLlm(application, now);
+    return { summary, ruleFindings };
+  }
+
+  /**
+   * Persist a completed set of findings for an application (idempotent replace).
+   * Public so the batch path can store results collected out-of-band. Never
+   * touches the application's status — findings are advisory only.
+   */
+  saveFindings(
+    providerId: string,
+    applicationId: string,
+    drafts: DraftFinding[],
+  ): Promise<ComplianceFinding[]> {
+    return this.persist(providerId, applicationId, drafts);
   }
 
   private persist(
