@@ -10,7 +10,10 @@ import {
 /**
  * Stable codes for compliance findings. Deterministic rules own the first five;
  * LLM_CONCERN is the only code the AI agent can produce (its output is mapped to
- * this code by our code, never by the model — see ComplianceAgent).
+ * this code by our code, never by the model — see ComplianceAgent). The last
+ * three come from third-party adapters (Phase 5.2): the external eligibility
+ * verifier and duplicate registry, plus a signal that an external check could
+ * not complete (graceful degradation — the result is still returned).
  */
 export enum FindingCode {
   UNDER_18 = 'under_18',
@@ -19,6 +22,9 @@ export enum FindingCode {
   ZIP_STATE_MISMATCH = 'zip_state_mismatch',
   ELIGIBILITY_UNVERIFIED = 'eligibility_unverified',
   LLM_CONCERN = 'llm_concern',
+  EXTERNAL_ELIGIBILITY_DENIED = 'external_eligibility_denied',
+  EXTERNAL_DUPLICATE = 'external_duplicate',
+  EXTERNAL_CHECK_UNAVAILABLE = 'external_check_unavailable',
 }
 
 export enum FindingSeverity {
@@ -30,6 +36,7 @@ export enum FindingSeverity {
 export enum FindingSource {
   RULE = 'rule',
   LLM = 'llm',
+  EXTERNAL = 'external',
 }
 
 /**

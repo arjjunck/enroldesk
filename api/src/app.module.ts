@@ -15,6 +15,7 @@ import { LlmModule } from './llm/llm.module';
 import { ComplianceModule } from './compliance/compliance.module';
 import { AssistantModule } from './assistant/assistant.module';
 import { AuditModule } from './audit/audit.module';
+import { EventsModule } from './events/events.module';
 
 @Module({
   imports: [
@@ -39,6 +40,7 @@ import { AuditModule } from './audit/audit.module';
     ComplianceModule,
     AssistantModule,
     AuditModule,
+    EventsModule,
   ],
   controllers: [AppController],
   providers: [

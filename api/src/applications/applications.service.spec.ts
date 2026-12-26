@@ -11,6 +11,7 @@ import { ApplicationsService } from './applications.service';
 import { decodeCursor } from './cursor';
 import { CreateApplicationDto } from './dto/create-application.dto';
 import { TenantContext } from '../tenant/tenant-context';
+import { OutboxService } from '../events/outbox.service';
 
 /**
  * In-memory stand-in for the parts of TypeORM's QueryBuilder that
@@ -165,6 +166,11 @@ describe('ApplicationsService', () => {
         // No request is active in a unit test, so TenantContext.scoped() returns
         // the fake repo above unchanged — the RLS transaction is exercised in e2e.
         TenantContext,
+        // Outbox write is exercised in e2e; here it is a no-op spy.
+        {
+          provide: OutboxService,
+          useValue: { emit: jest.fn().mockResolvedValue(undefined) },
+        },
       ],
     }).compile();
     service = moduleRef.get(ApplicationsService);
