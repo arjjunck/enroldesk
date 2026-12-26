@@ -11,8 +11,10 @@ import {
   type StructuredCompletionRequest,
   type StructuredCompletionResult,
 } from './llm-client.interface';
+import { ModelFailover } from './model-failover';
 import type { ModelTier, TierModels } from './model-tier';
 import { estimateCostUsd } from './pricing';
+import { cachedSystem } from './prompt-cache';
 
 const DEFAULT_MAX_TOKENS = 8000;
 const BACKOFF_BASE_MS = 500;
@@ -35,6 +37,13 @@ export class AnthropicLlmClient implements LlmClient {
   readonly available = true;
   private readonly logger = new Logger(AnthropicLlmClient.name);
 
+  /** When failover is on, which tiers a tier may fall back to, cheapest-last. */
+  private static readonly TIER_FALLBACKS: Record<ModelTier, ModelTier[]> = {
+    deep: ['balanced', 'fast'],
+    balanced: ['fast'],
+    fast: [],
+  };
+
   constructor(
     private readonly client: Anthropic,
     /** Model used when a request does not ask for a specific tier. */
@@ -42,6 +51,12 @@ export class AnthropicLlmClient implements LlmClient {
     /** Concrete model behind each capability tier. */
     private readonly tierModels: TierModels,
     private readonly maxRetries = 2,
+    /** Cross-model failover orchestrator (per-model circuit breakers). */
+    private readonly failover: ModelFailover = new ModelFailover(),
+    /** When true, a failing tier falls back to a cheaper one. */
+    private readonly failoverEnabled = true,
+    /** When true, mark the stable system prompt for prompt caching. */
+    private readonly promptCacheEnabled = true,
   ) {}
 
   /** Resolve a request's tier to a concrete model, or the default. */
@@ -49,11 +64,52 @@ export class AnthropicLlmClient implements LlmClient {
     return tier ? this.tierModels[tier] : this.defaultModel;
   }
 
+  /** The ordered model chain to try for a request: primary, then fallbacks. */
+  private resolveChain(tier?: ModelTier): string[] {
+    const primary = this.resolveModel(tier);
+    if (!this.failoverEnabled || !tier) {
+      return [primary];
+    }
+    const chain = [
+      primary,
+      ...AnthropicLlmClient.TIER_FALLBACKS[tier].map((t) => this.tierModels[t]),
+    ];
+    // Dedupe in case two tiers map to the same concrete model.
+    return [...new Set(chain)];
+  }
+
   async completeStructured<T>(
     request: StructuredCompletionRequest<T>,
   ): Promise<StructuredCompletionResult<T>> {
     const startedAt = Date.now();
-    const model = this.resolveModel(request.tier);
+    const chain = this.resolveChain(request.tier);
+
+    try {
+      const { result } = await this.failover.run(
+        chain,
+        (model) => this.attemptModel(model, request, startedAt),
+        (error) => this.isRetryable(error),
+      );
+      return result;
+    } catch (error) {
+      this.logger.error({
+        msg: 'llm.completion.failed',
+        schemaName: request.schemaName,
+        promptVersion: request.promptVersion,
+        chain,
+        durationMs: Date.now() - startedAt,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      throw error;
+    }
+  }
+
+  /** Run one model with per-model retry/backoff. Throws the last error if it fails. */
+  private async attemptModel<T>(
+    model: string,
+    request: StructuredCompletionRequest<T>,
+    startedAt: number,
+  ): Promise<StructuredCompletionResult<T>> {
     let lastError: unknown;
 
     for (let attempt = 0; attempt <= this.maxRetries; attempt++) {
@@ -66,7 +122,7 @@ export class AnthropicLlmClient implements LlmClient {
             effort: request.effort ?? 'high',
             format: zodOutputFormat(request.schema as z.ZodType),
           },
-          system: request.system,
+          system: cachedSystem(request.system, this.promptCacheEnabled),
           messages: request.messages.map((m) => ({
             role: m.role,
             content: m.content,
@@ -74,8 +130,8 @@ export class AnthropicLlmClient implements LlmClient {
         });
 
         if (response.stop_reason === 'refusal') {
-          // A refusal is terminal, not transient — do not retry.
-          throw new Error(
+          // A refusal is terminal, not transient — do not retry or fail over.
+          throw new RefusalError(
             `LLM refused the request (category: ${
               response.stop_details?.category ?? 'unknown'
             })`,
@@ -112,13 +168,6 @@ export class AnthropicLlmClient implements LlmClient {
       }
     }
 
-    this.logger.error({
-      msg: 'llm.completion.failed',
-      schemaName: request.schemaName,
-      promptVersion: request.promptVersion,
-      durationMs: Date.now() - startedAt,
-      error: lastError instanceof Error ? lastError.message : String(lastError),
-    });
     throw lastError;
   }
 
@@ -151,7 +200,7 @@ export class AnthropicLlmClient implements LlmClient {
           max_tokens: request.maxTokens ?? CHAT_MAX_TOKENS,
           thinking: { type: 'adaptive' },
           output_config: { effort: request.effort ?? 'medium' },
-          system: request.system,
+          system: cachedSystem(request.system, this.promptCacheEnabled),
           tools: toolDefs,
           messages,
         });
@@ -299,5 +348,16 @@ class SchemaParseError extends Error {
   constructor(message: string) {
     super(message);
     this.name = 'SchemaParseError';
+  }
+}
+
+/**
+ * Raised on a content refusal. Terminal and not model-specific, so it is neither
+ * retried nor failed over — another model would refuse the same request.
+ */
+class RefusalError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'RefusalError';
   }
 }

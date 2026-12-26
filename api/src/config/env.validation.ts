@@ -28,11 +28,35 @@ export const envSchema = z
     LLM_MODEL_FAST: z.string().min(1).default('claude-haiku-5-5'),
     LLM_MODEL_BALANCED: z.string().min(1).default('claude-sonnet-5-5'),
     LLM_MODEL_DEEP: z.string().min(1).default('claude-opus-5-5'),
+    // Model failover: when a tier's model is failing, fall back to a cheaper
+    // tier (deep → balanced → fast) via a per-model circuit breaker.
+    LLM_FAILOVER: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((v) => v === 'true'),
+    // Prompt caching: mark the stable system prompt for Anthropic prompt caching
+    // so repeated calls read the cached prefix at ~0.1x input cost.
+    LLM_PROMPT_CACHE: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((v) => v === 'true'),
     // Compliance review cascade: triage on the fast tier, escalate to deep only
     // when warranted. Set to "false" to always run the deep model directly.
     COMPLIANCE_CASCADE: z
       .enum(['true', 'false'])
       .default('true')
+      .transform((v) => v === 'true'),
+    // Multi-agent decomposition: fan out to parallel specialist reviewers
+    // instead of one generalist review. Takes precedence over the cascade.
+    COMPLIANCE_MULTI_AGENT: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((v) => v === 'true'),
+    // LLM-as-judge guardrail: a second model reviews the agent's findings and
+    // drops off-policy ones. Deterministic PII redaction runs regardless.
+    COMPLIANCE_JUDGE: z
+      .enum(['true', 'false'])
+      .default('false')
       .transform((v) => v === 'true'),
     // --- Phase 4.3: authentication ---
     // How the tenant (and, in oidc mode, the user + roles) is resolved per request:

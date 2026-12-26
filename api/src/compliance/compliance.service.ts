@@ -4,6 +4,7 @@ import { Brackets, Repository } from 'typeorm';
 import { Application } from '../applications/application.entity';
 import { TenantContext } from '../tenant/tenant-context';
 import { ComplianceAgent } from './compliance.agent';
+import { ComplianceJudge } from './compliance.judge';
 import { ComplianceFinding } from './compliance-finding.entity';
 import type { DraftFinding } from './compliance.types';
 import { minimiseApplicationForLlm } from './pii';
@@ -26,6 +27,7 @@ export class ComplianceService {
     @InjectRepository(ComplianceFinding)
     private readonly findingRepo: Repository<ComplianceFinding>,
     private readonly agent: ComplianceAgent,
+    private readonly judge: ComplianceJudge,
     private readonly tenant: TenantContext,
   ) {}
 
@@ -67,8 +69,12 @@ export class ComplianceService {
       summary,
       ruleFindings.map((f) => f.code),
     );
+    // Guardrail: redact any PII and (optionally) have a second model drop
+    // off-policy concerns before the LLM findings are persisted. Deterministic
+    // rule findings are code-generated and safe, so they bypass the critic.
+    const guardedLlmFindings = await this.judge.guard(summary, llmFindings);
 
-    const drafts: DraftFinding[] = [...ruleFindings, ...llmFindings];
+    const drafts: DraftFinding[] = [...ruleFindings, ...guardedLlmFindings];
     const saved = await this.persist(providerId, applicationId, drafts);
 
     return { applicationId, llmEnabled: this.agent.enabled, findings: saved };
