@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Application } from '../applications/application.entity';
+import { LLM_CLIENT, type LlmClient } from '../llm/llm-client.interface';
 import { ComplianceAgent } from './compliance.agent';
 import { ComplianceController } from './compliance.controller';
 import { ComplianceFinding } from './compliance-finding.entity';
@@ -14,7 +16,18 @@ import { AuditModule } from '../audit/audit.module';
     TenantModule,
     AuditModule,
   ],
-  providers: [ComplianceService, ComplianceAgent],
+  providers: [
+    ComplianceService,
+    {
+      provide: ComplianceAgent,
+      inject: [LLM_CLIENT, ConfigService],
+      useFactory: (llm: LlmClient, config: ConfigService): ComplianceAgent =>
+        new ComplianceAgent(
+          llm,
+          config.get<boolean>('COMPLIANCE_CASCADE') ?? true,
+        ),
+    },
+  ],
   controllers: [ComplianceController],
   exports: [ComplianceService],
 })

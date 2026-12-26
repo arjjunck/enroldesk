@@ -1,4 +1,5 @@
 import type { z } from 'zod';
+import type { ModelTier } from './model-tier';
 
 /** DI token for the LlmClient implementation (Anthropic in prod, Fake otherwise). */
 export const LLM_CLIENT = 'LLM_CLIENT';
@@ -20,6 +21,8 @@ export interface StructuredCompletionRequest<T> {
   promptVersion: string;
   maxTokens?: number;
   effort?: 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+  /** Capability tier to route this call to; falls back to the default model. */
+  tier?: ModelTier;
 }
 
 export interface LlmUsage {
@@ -52,6 +55,8 @@ export interface ChatRequest {
   tools: ChatTool[];
   maxTokens?: number;
   effort?: 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+  /** Capability tier to route this call to; falls back to the default model. */
+  tier?: ModelTier;
 }
 
 /** Events streamed back from a chat turn (surfaced to the client as SSE). */

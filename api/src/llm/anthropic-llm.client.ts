@@ -11,6 +11,7 @@ import {
   type StructuredCompletionRequest,
   type StructuredCompletionResult,
 } from './llm-client.interface';
+import type { ModelTier, TierModels } from './model-tier';
 import { estimateCostUsd } from './pricing';
 
 const DEFAULT_MAX_TOKENS = 8000;
@@ -36,20 +37,29 @@ export class AnthropicLlmClient implements LlmClient {
 
   constructor(
     private readonly client: Anthropic,
-    private readonly model: string,
+    /** Model used when a request does not ask for a specific tier. */
+    private readonly defaultModel: string,
+    /** Concrete model behind each capability tier. */
+    private readonly tierModels: TierModels,
     private readonly maxRetries = 2,
   ) {}
+
+  /** Resolve a request's tier to a concrete model, or the default. */
+  private resolveModel(tier?: ModelTier): string {
+    return tier ? this.tierModels[tier] : this.defaultModel;
+  }
 
   async completeStructured<T>(
     request: StructuredCompletionRequest<T>,
   ): Promise<StructuredCompletionResult<T>> {
     const startedAt = Date.now();
+    const model = this.resolveModel(request.tier);
     let lastError: unknown;
 
     for (let attempt = 0; attempt <= this.maxRetries; attempt++) {
       try {
         const response = await this.client.messages.parse({
-          model: this.model,
+          model,
           max_tokens: request.maxTokens ?? DEFAULT_MAX_TOKENS,
           thinking: { type: 'adaptive' },
           output_config: {
@@ -78,7 +88,7 @@ export class AnthropicLlmClient implements LlmClient {
           throw new SchemaParseError('Model output did not satisfy the schema');
         }
 
-        const usage = this.toUsage(response.usage);
+        const usage = this.toUsage(response.usage, model);
         this.logger.log({
           msg: 'llm.completion',
           schemaName: request.schemaName,
@@ -131,12 +141,13 @@ export class AnthropicLlmClient implements LlmClient {
       content: m.content,
     }));
 
+    const model = this.resolveModel(request.tier);
     let usage: LlmUsage | null = null;
 
     try {
       for (let iter = 0; iter < MAX_TOOL_ITERATIONS; iter++) {
         const stream = this.client.messages.stream({
-          model: this.model,
+          model,
           max_tokens: request.maxTokens ?? CHAT_MAX_TOKENS,
           thinking: { type: 'adaptive' },
           output_config: { effort: request.effort ?? 'medium' },
@@ -160,7 +171,7 @@ export class AnthropicLlmClient implements LlmClient {
         }
 
         const message = await stream.finalMessage();
-        usage = this.mergeUsage(usage, this.toUsage(message.usage));
+        usage = this.mergeUsage(usage, this.toUsage(message.usage, model));
 
         if (message.stop_reason === 'refusal') {
           yield {
@@ -246,17 +257,17 @@ export class AnthropicLlmClient implements LlmClient {
     };
   }
 
-  private toUsage(usage: Anthropic.Messages.Usage): LlmUsage {
+  private toUsage(usage: Anthropic.Messages.Usage, model: string): LlmUsage {
     const inputTokens = usage.input_tokens ?? 0;
     const outputTokens = usage.output_tokens ?? 0;
     const cacheReadTokens = usage.cache_read_input_tokens ?? 0;
     return {
-      model: this.model,
+      model,
       inputTokens,
       outputTokens,
       cacheReadTokens,
       costUsd: estimateCostUsd(
-        this.model,
+        model,
         inputTokens,
         outputTokens,
         cacheReadTokens,
