@@ -67,6 +67,17 @@ describe('validateEnv', () => {
     expect(env.LLM_MODEL_BALANCED).toBe('claude-sonnet-5-5');
     expect(env.LLM_MODEL_DEEP).toBe('claude-opus-5-5');
     expect(env.COMPLIANCE_CASCADE).toBe(true);
+    // Multi-agent decomposition is opt-in.
+    expect(env.COMPLIANCE_MULTI_AGENT).toBe(false);
+  });
+
+  it('parses COMPLIANCE_MULTI_AGENT as a boolean and defaults it off', () => {
+    expect(
+      validateEnv({ ...base, COMPLIANCE_MULTI_AGENT: 'true' }),
+    ).toMatchObject({ COMPLIANCE_MULTI_AGENT: true });
+    expect(() =>
+      validateEnv({ ...base, COMPLIANCE_MULTI_AGENT: 'maybe' }),
+    ).toThrow();
   });
 
   it('parses COMPLIANCE_CASCADE as a real boolean, not a truthy string', () => {
