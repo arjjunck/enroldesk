@@ -96,6 +96,22 @@ describe('Compliance (e2e)', () => {
     expect(res.body.findings).toHaveLength(0);
   });
 
+  it('flags external eligibility denial from the third-party adapter', async () => {
+    // The mock eligibility verifier can't confirm MEDICAID enrollment, so the
+    // external adapter's verdict flows through to a finding.
+    const id = await createApplication({ eligibilityProgram: 'medicaid' });
+    const res = await api
+      .post(`/applications/${id}/compliance-check`)
+      .expect(200);
+
+    const external = res.body.findings.find(
+      (f: { code: string }) => f.code === 'external_eligibility_denied',
+    );
+    expect(external).toBeDefined();
+    expect(external.source).toBe('external');
+    expect(external.severity).toBe('critical');
+  });
+
   it('flags a duplicate subscriber across applications', async () => {
     await createApplication({ email: 'dup@example.com' });
     const second = await createApplication({
