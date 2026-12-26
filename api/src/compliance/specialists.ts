@@ -1,6 +1,11 @@
 import { z } from 'zod';
 import type { ModelTier } from '../llm/model-tier';
-import { FindingSeverity } from './compliance-finding.entity';
+import {
+  FindingCode,
+  FindingSeverity,
+  FindingSource,
+} from './compliance-finding.entity';
+import type { DraftFinding } from './compliance.types';
 import type { MinimisedApplication } from './pii';
 
 /**
@@ -111,4 +116,23 @@ export function toFindingSeverity(
     default:
       return FindingSeverity.INFO;
   }
+}
+
+/**
+ * Map model-produced concerns to advisory LLM_CONCERN draft findings. The code
+ * and source are set here, never by the model (AI flags, humans decide). Shared
+ * by the live agent and the batch path so they produce identical findings.
+ */
+export function mapConcernsToFindings(
+  concerns: { severity: 'info' | 'warning' | 'critical'; concern: string }[],
+  promptVersion: string,
+): DraftFinding[] {
+  return concerns.map((c) => ({
+    code: FindingCode.LLM_CONCERN,
+    severity: toFindingSeverity(c.severity),
+    source: FindingSource.LLM,
+    message: c.concern,
+    data: null,
+    promptVersion,
+  }));
 }

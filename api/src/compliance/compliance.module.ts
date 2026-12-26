@@ -3,6 +3,8 @@ import { ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Application } from '../applications/application.entity';
 import { LLM_CLIENT, type LlmClient } from '../llm/llm-client.interface';
+import { BatchComplianceController } from './batch-compliance.controller';
+import { BatchComplianceService } from './batch-compliance.service';
 import { ComplianceAgent } from './compliance.agent';
 import { ComplianceJudge } from './compliance.judge';
 import { ComplianceController } from './compliance.controller';
@@ -38,8 +40,9 @@ import { AuditModule } from '../audit/audit.module';
           config.get<boolean>('COMPLIANCE_JUDGE') ?? false,
         ),
     },
+    BatchComplianceService,
   ],
-  controllers: [ComplianceController],
+  controllers: [ComplianceController, BatchComplianceController],
   exports: [ComplianceService],
 })
 export class ComplianceModule {}

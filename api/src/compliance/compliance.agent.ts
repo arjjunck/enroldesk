@@ -17,7 +17,7 @@ import {
 /** Bumped to v2: output schema gained `needsDeepReview` for the cascade. */
 export const COMPLIANCE_AGENT_PROMPT_VERSION = 'compliance-agent-v2';
 
-const agentOutputSchema = z.object({
+export const agentOutputSchema = z.object({
   /**
    * The fast triage model's self-assessment: true when the case is complex or
    * it is not fully confident, so a more capable model should re-review.
@@ -50,7 +50,7 @@ export function shouldEscalateToDeep(output: {
   return output.needsDeepReview || output.findings.length > 0;
 }
 
-const SYSTEM_PROMPT = `You are EnrolDesk's compliance REVIEW ASSISTANT for a subsidized-enrollment program.
+export const COMPLIANCE_SYSTEM_PROMPT = `You are EnrolDesk's compliance REVIEW ASSISTANT for a subsidized-enrollment program.
 You are given a de-identified application summary and the deterministic rule findings already raised,
 and you surface ADDITIONAL compliance concerns a human reviewer should double-check.
 
@@ -159,7 +159,7 @@ export class ComplianceAgent {
 
     try {
       const result = await this.llm.completeStructured({
-        system: SYSTEM_PROMPT,
+        system: COMPLIANCE_SYSTEM_PROMPT,
         messages: [{ role: 'user', content: userContent }],
         schema: agentOutputSchema,
         schemaName: 'compliance_concerns',
