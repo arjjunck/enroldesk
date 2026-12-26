@@ -4,6 +4,7 @@ import { ConfigService } from '@nestjs/config';
 import { AnthropicLlmClient } from './anthropic-llm.client';
 import { FakeLlmClient } from './fake-llm.client';
 import { LLM_CLIENT, type LlmClient } from './llm-client.interface';
+import { ModelFailover } from './model-failover';
 import { DEFAULT_TIER_MODELS, type TierModels } from './model-tier';
 
 const LLM_REQUEST_TIMEOUT_MS = 60_000;
@@ -50,7 +51,15 @@ const LLM_REQUEST_TIMEOUT_MS = 60_000;
           timeout: LLM_REQUEST_TIMEOUT_MS,
           maxRetries: 0, // our client owns retries/backoff
         });
-        return new AnthropicLlmClient(anthropic, model, tierModels);
+        const failoverEnabled = config.get<boolean>('LLM_FAILOVER') ?? true;
+        return new AnthropicLlmClient(
+          anthropic,
+          model,
+          tierModels,
+          2,
+          new ModelFailover(),
+          failoverEnabled,
+        );
       },
     },
   ],
