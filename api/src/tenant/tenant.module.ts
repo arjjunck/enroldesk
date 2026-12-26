@@ -4,6 +4,7 @@ import { ProvidersModule } from '../providers/providers.module';
 import { TenantContext } from './tenant-context';
 import { TenantGuard } from './tenant.guard';
 import { TenantTransactionInterceptor } from './tenant-transaction.interceptor';
+import { TenantTransactionRunner } from './tenant-transaction.runner';
 
 /**
  * Tenant plumbing:
@@ -16,7 +17,12 @@ import { TenantTransactionInterceptor } from './tenant-transaction.interceptor';
  */
 @Module({
   imports: [ProvidersModule, AuthModule],
-  providers: [TenantGuard, TenantContext, TenantTransactionInterceptor],
+  providers: [
+    TenantGuard,
+    TenantContext,
+    TenantTransactionInterceptor,
+    TenantTransactionRunner,
+  ],
   // Re-export ProvidersModule + AuthModule: @UseGuards(TenantGuard) instantiates
   // the guard in the consuming module's injector, so that module needs the
   // guard's own dependencies (Provider repository, AuthService) visible too.
@@ -24,6 +30,7 @@ import { TenantTransactionInterceptor } from './tenant-transaction.interceptor';
     TenantGuard,
     TenantContext,
     TenantTransactionInterceptor,
+    TenantTransactionRunner,
     ProvidersModule,
     AuthModule,
   ],

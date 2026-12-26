@@ -7,6 +7,8 @@ import { CreateApplicationDto } from './dto/create-application.dto';
 import { PaginatedApplicationsDto } from './dto/paginated-applications.dto';
 import { ListApplicationsQuery } from './dto/list-applications.query';
 import { TenantContext } from '../tenant/tenant-context';
+import { OutboxService } from '../events/outbox.service';
+import { APPLICATION_CREATED } from '../events/events.constants';
 
 const DEFAULT_LIMIT = 50;
 
@@ -16,6 +18,7 @@ export class ApplicationsService {
     @InjectRepository(Application)
     private readonly repo: Repository<Application>,
     private readonly tenant: TenantContext,
+    private readonly outbox: OutboxService,
   ) {}
 
   /**
@@ -27,7 +30,10 @@ export class ApplicationsService {
     return this.tenant.scoped(this.repo);
   }
 
-  create(providerId: string, dto: CreateApplicationDto): Promise<Application> {
+  async create(
+    providerId: string,
+    dto: CreateApplicationDto,
+  ): Promise<Application> {
     // Copy each field explicitly rather than spreading the DTO instance.
     // This is an allowlist: only known columns can ever be written, so a
     // future extra property on the DTO can't silently slip into the entity
@@ -45,7 +51,21 @@ export class ApplicationsService {
       zipCode: dto.zipCode,
       eligibilityProgram: dto.eligibilityProgram,
     });
-    return this.applications.save(application);
+    const saved = await this.applications.save(application);
+
+    // Emitted in the same tenant transaction as the insert (transactional
+    // outbox): the event is committed atomically with the application, and the
+    // relay publishes it to trigger an async compliance check. Payload is
+    // PII-free — ids and status only.
+    await this.outbox.emit({
+      providerId,
+      eventType: APPLICATION_CREATED,
+      aggregateType: 'application',
+      aggregateId: saved.id,
+      payload: { applicationId: saved.id, status: saved.status },
+    });
+
+    return saved;
   }
 
   /**
