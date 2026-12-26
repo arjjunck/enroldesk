@@ -14,6 +14,7 @@ import {
 import { ModelFailover } from './model-failover';
 import type { ModelTier, TierModels } from './model-tier';
 import { estimateCostUsd } from './pricing';
+import { cachedSystem } from './prompt-cache';
 
 const DEFAULT_MAX_TOKENS = 8000;
 const BACKOFF_BASE_MS = 500;
@@ -54,6 +55,8 @@ export class AnthropicLlmClient implements LlmClient {
     private readonly failover: ModelFailover = new ModelFailover(),
     /** When true, a failing tier falls back to a cheaper one. */
     private readonly failoverEnabled = true,
+    /** When true, mark the stable system prompt for prompt caching. */
+    private readonly promptCacheEnabled = true,
   ) {}
 
   /** Resolve a request's tier to a concrete model, or the default. */
@@ -119,7 +122,7 @@ export class AnthropicLlmClient implements LlmClient {
             effort: request.effort ?? 'high',
             format: zodOutputFormat(request.schema as z.ZodType),
           },
-          system: request.system,
+          system: cachedSystem(request.system, this.promptCacheEnabled),
           messages: request.messages.map((m) => ({
             role: m.role,
             content: m.content,
@@ -197,7 +200,7 @@ export class AnthropicLlmClient implements LlmClient {
           max_tokens: request.maxTokens ?? CHAT_MAX_TOKENS,
           thinking: { type: 'adaptive' },
           output_config: { effort: request.effort ?? 'medium' },
-          system: request.system,
+          system: cachedSystem(request.system, this.promptCacheEnabled),
           tools: toolDefs,
           messages,
         });

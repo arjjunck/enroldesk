@@ -34,6 +34,12 @@ export const envSchema = z
       .enum(['true', 'false'])
       .default('true')
       .transform((v) => v === 'true'),
+    // Prompt caching: mark the stable system prompt for Anthropic prompt caching
+    // so repeated calls read the cached prefix at ~0.1x input cost.
+    LLM_PROMPT_CACHE: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((v) => v === 'true'),
     // Compliance review cascade: triage on the fast tier, escalate to deep only
     // when warranted. Set to "false" to always run the deep model directly.
     COMPLIANCE_CASCADE: z

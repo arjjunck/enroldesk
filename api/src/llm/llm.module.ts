@@ -52,6 +52,8 @@ const LLM_REQUEST_TIMEOUT_MS = 60_000;
           maxRetries: 0, // our client owns retries/backoff
         });
         const failoverEnabled = config.get<boolean>('LLM_FAILOVER') ?? true;
+        const promptCacheEnabled =
+          config.get<boolean>('LLM_PROMPT_CACHE') ?? true;
         return new AnthropicLlmClient(
           anthropic,
           model,
@@ -59,6 +61,7 @@ const LLM_REQUEST_TIMEOUT_MS = 60_000;
           2,
           new ModelFailover(),
           failoverEnabled,
+          promptCacheEnabled,
         );
       },
     },
