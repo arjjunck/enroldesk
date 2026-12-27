@@ -4,6 +4,7 @@ import { Application } from '../src/applications/application.entity';
 import { ComplianceFinding } from '../src/compliance/compliance-finding.entity';
 import { Provider } from '../src/providers/provider.entity';
 import { AuditEvent } from '../src/audit/audit-event.entity';
+import { OutboxEvent } from '../src/events/outbox-event.entity';
 import { CreateApplications1796404826753 } from '../src/migrations/1796404826753-CreateApplications';
 import { AddApplicationsStatusCreatedAtIndex1796404900000 } from '../src/migrations/1796404900000-AddApplicationsStatusCreatedAtIndex';
 import { CreateComplianceFindings1796920000000 } from '../src/migrations/1796920000000-CreateComplianceFindings';
@@ -11,6 +12,8 @@ import { CreateProvidersAndAddProviderId1797000000000 } from '../src/migrations/
 import { ProviderIdNotNullAndIndexes1797100000000 } from '../src/migrations/1797100000000-ProviderIdNotNullAndIndexes';
 import { EnableRowLevelSecurity1797200000000 } from '../src/migrations/1797200000000-EnableRowLevelSecurity';
 import { CreateAuditEvents1797300000000 } from '../src/migrations/1797300000000-CreateAuditEvents';
+import { CreateOutboxEvents1797400000000 } from '../src/migrations/1797400000000-CreateOutboxEvents';
+import { AddExternalFindingEnums1797500000000 } from '../src/migrations/1797500000000-AddExternalFindingEnums';
 
 const TEST_DB_NAME = 'enroldesk_test';
 
@@ -41,7 +44,13 @@ function testDataSource(): DataSource {
   return new DataSource({
     type: 'postgres',
     url: getTestDatabaseUrl(),
-    entities: [Application, ComplianceFinding, Provider, AuditEvent],
+    entities: [
+      Application,
+      ComplianceFinding,
+      Provider,
+      AuditEvent,
+      OutboxEvent,
+    ],
     migrations: [
       CreateApplications1796404826753,
       AddApplicationsStatusCreatedAtIndex1796404900000,
@@ -50,6 +59,8 @@ function testDataSource(): DataSource {
       ProviderIdNotNullAndIndexes1797100000000,
       EnableRowLevelSecurity1797200000000,
       CreateAuditEvents1797300000000,
+      CreateOutboxEvents1797400000000,
+      AddExternalFindingEnums1797500000000,
     ],
     synchronize: false,
   });

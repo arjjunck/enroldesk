@@ -5,9 +5,15 @@ import { ApplicationsService } from './applications.service';
 import { ApplicationsController } from './applications.controller';
 import { TenantModule } from '../tenant/tenant.module';
 import { AuditModule } from '../audit/audit.module';
+import { EventsModule } from '../events/events.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Application]), TenantModule, AuditModule],
+  imports: [
+    TypeOrmModule.forFeature([Application]),
+    TenantModule,
+    AuditModule,
+    EventsModule,
+  ],
   providers: [ApplicationsService],
   controllers: [ApplicationsController],
 })
